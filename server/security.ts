@@ -1,9 +1,12 @@
 import crypto from 'crypto';
 import path from 'path';
 
+import type { PanelUserRole } from '../src/types/clinic.ts';
+
 export interface SessionEntry {
   tokenHash: string;
   email: string;
+  role: PanelUserRole;
   createdAt: number;
   lastSeenAt: number;
   expiresAt: number;
@@ -59,7 +62,7 @@ export function hashToken(rawToken: string): string {
   return crypto.createHash('sha256').update(rawToken).digest('hex');
 }
 
-export function createSession(email: string): string {
+export function createSession(email: string, role: PanelUserRole = 'admin'): string {
   pruneSessions();
   const rawToken = crypto.randomBytes(32).toString('base64url');
   const tokenHash = hashToken(rawToken);
@@ -67,6 +70,7 @@ export function createSession(email: string): string {
   sessions.set(tokenHash, {
     tokenHash,
     email,
+    role,
     createdAt: now,
     lastSeenAt: now,
     expiresAt: now + SESSION_MAX_MS,
@@ -95,6 +99,15 @@ export function revokeSessionToken(rawToken: string | undefined): void {
 
 export function revokeAllSessions(): void {
   sessions.clear();
+}
+
+export function revokeSessionsForEmail(email: string): void {
+  const target = email.trim().toLowerCase();
+  for (const [key, entry] of sessions.entries()) {
+    if (entry.email.trim().toLowerCase() === target) {
+      sessions.delete(key);
+    }
+  }
 }
 
 function pruneSessions(): void {

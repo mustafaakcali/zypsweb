@@ -19,6 +19,7 @@ import {
   recordFailedLogin,
   resolveSafeChildPath,
   revokeAllSessions,
+  revokeSessionsForEmail,
   revokeSessionToken,
   safeEqualString,
   sanitizePhoneDigits,
@@ -30,7 +31,15 @@ import {
 } from './server/security.ts';
 import { appendAuditLog, loadDatabase, saveDatabase, UPLOADS_DIR } from './server/store.ts';
 import { buildAspNetZipBuffer, getAspNetFileContent, listAspNetFiles } from './server/aspnetPackage.ts';
-import type { AppointmentStatus, Doctor, HeroSlide, Treatment } from './src/types/clinic.ts';
+import type {
+  AppointmentStatus,
+  Doctor,
+  HeroSlide,
+  PanelUserRecord,
+  PanelUserRole,
+  PanelUserSummary,
+  Treatment,
+} from './src/types/clinic.ts';
 
 const PORT = 3000;
 const ALLOWED_TREATMENT_CATEGORIES = new Set<Treatment['category']>([
@@ -83,10 +92,13 @@ function extractBearerToken(req: Request): string | undefined {
 
 interface AuthedRequest extends Request {
   adminEmail?: string;
+  userRole?: PanelUserRole;
   rawToken?: string;
 }
 
-function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction): void {
+const ALLOWED_PANEL_ROLES = new Set<PanelUserRole>(['admin', 'user']);
+
+function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): void {
   const token = extractBearerToken(req);
   const session = verifySessionToken(token);
   if (!session) {
@@ -94,8 +106,62 @@ function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction): vo
     return;
   }
   req.adminEmail = session.email;
+  req.userRole = session.role;
   req.rawToken = token;
   next();
+}
+
+function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction): void {
+  requireAuth(req, res, () => {
+    if (req.userRole !== 'admin') {
+      res.status(403).json({ error: 'Bu işlem için yönetici yetkisi gereklidir.' });
+      return;
+    }
+    next();
+  });
+}
+
+function toUserSummary(user: PanelUserRecord): PanelUserSummary {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    createdAt: user.createdAt,
+    updatedAt: user.updatedAt,
+  };
+}
+
+function listAllPanelUsers(db: ReturnType<typeof loadDatabase>): PanelUserSummary[] {
+  const envAdmin = getEnvAdminCredentials();
+  const list: PanelUserSummary[] = [];
+  if (envAdmin) {
+    list.push({
+      id: 'env-admin',
+      name: 'Ana Yönetici',
+      email: envAdmin.email,
+      role: 'admin',
+      isPrimary: true,
+      isEnvManaged: true,
+      createdAt: '',
+      updatedAt: '',
+    });
+  }
+  if (db.adminUser && (!envAdmin || db.adminUser.email.toLowerCase() !== envAdmin.email)) {
+    list.push({
+      id: 'primary-admin',
+      name: 'Ana Yönetici',
+      email: db.adminUser.email,
+      role: 'admin',
+      isPrimary: true,
+      createdAt: db.adminUser.createdAt,
+      updatedAt: db.adminUser.updatedAt,
+    });
+  }
+  for (const user of db.users ?? []) {
+    list.push(toUserSummary(user));
+  }
+  return list;
 }
 
 async function startServer(): Promise<void> {
@@ -198,10 +264,10 @@ async function startServer(): Promise<void> {
     }
 
     const db = loadDatabase();
-    const treatment = db.treatments.find((t) => t.id === treatmentId);
+    const treatment = treatmentId ? db.treatments.find((t) => t.id === treatmentId) : undefined;
     const doctor = db.doctors.find((d) => d.id === doctorId);
-    if (!treatment || !doctor) {
-      res.status(400).json({ error: 'Seçilen uygulama veya hekim bulunamadı.' });
+    if (!doctor) {
+      res.status(400).json({ error: 'Seçilen hekim bulunamadı.' });
       return;
     }
 
@@ -225,8 +291,8 @@ async function startServer(): Promise<void> {
       patientName,
       phone,
       email,
-      treatmentId: treatment.id,
-      treatmentTitle: treatment.title,
+      treatmentId: treatment?.id ?? '',
+      treatmentTitle: treatment?.title ?? 'Genel Muayene',
       doctorId: doctor.id,
       doctorName: doctor.name,
       preferredDate,
@@ -293,7 +359,7 @@ async function startServer(): Promise<void> {
   app.get('/api/auth/status', (_req, res) => {
     const envAdmin = getEnvAdminCredentials();
     const db = loadDatabase();
-    const configured = Boolean(envAdmin || db.adminUser);
+    const configured = Boolean(envAdmin || db.adminUser || (db.users && db.users.length > 0));
     res.json({
       requiresSetup: !configured,
       usingEnvOverride: Boolean(envAdmin),
@@ -340,10 +406,11 @@ async function startServer(): Promise<void> {
     appendAuditLog(db, 'ILK_KURULUM', email, 'İlk yönetici hesabı oluşturuldu ve kurulum kilitlendi.', ip);
     saveDatabase(db);
 
-    const token = createSession(email);
+    const token = createSession(email, 'admin');
     res.status(201).json({
       token,
       email,
+      role: 'admin' as PanelUserRole,
       message: 'Yönetici hesabınız güvenli şekilde oluşturuldu.',
     });
   });
@@ -370,16 +437,11 @@ async function startServer(): Promise<void> {
 
     const db = loadDatabase();
     const envAdmin = getEnvAdminCredentials();
+    const panelUsers = db.users ?? [];
     let valid = false;
+    let role: PanelUserRole = 'admin';
 
-    if (envAdmin) {
-      valid =
-        safeEqualString(email, envAdmin.email) && safeEqualString(password, envAdmin.password);
-    } else if (db.adminUser) {
-      valid =
-        safeEqualString(email, db.adminUser.email.toLowerCase()) &&
-        verifyPassword(password, db.adminUser.passwordSalt, db.adminUser.passwordHash);
-    } else {
+    if (!envAdmin && !db.adminUser && panelUsers.length === 0) {
       res.status(409).json({
         error: 'Henüz yönetici hesabı kurulmamış. Lütfen ilk kurulum ekranını kullanın.',
         requiresSetup: true,
@@ -387,9 +449,23 @@ async function startServer(): Promise<void> {
       return;
     }
 
+    if (envAdmin && safeEqualString(email, envAdmin.email)) {
+      valid = safeEqualString(password, envAdmin.password);
+      role = 'admin';
+    } else if (db.adminUser && safeEqualString(email, db.adminUser.email.toLowerCase())) {
+      valid = verifyPassword(password, db.adminUser.passwordSalt, db.adminUser.passwordHash);
+      role = 'admin';
+    } else {
+      const matched = panelUsers.find((u) => u.email.toLowerCase() === email);
+      if (matched) {
+        valid = verifyPassword(password, matched.passwordSalt, matched.passwordHash);
+        role = ALLOWED_PANEL_ROLES.has(matched.role) ? matched.role : 'user';
+      }
+    }
+
     if (!valid) {
       const result = recordFailedLogin(throttleKey);
-      appendAuditLog(db, 'BASARISIZ_GIRIS', email || 'bilinmiyor', 'Hatalı yönetici kimlik bilgileri.', ip);
+      appendAuditLog(db, 'BASARISIZ_GIRIS', email || 'bilinmiyor', 'Hatalı kimlik bilgileri.', ip);
       saveDatabase(db);
       res.status(401).json({
         error: result.locked
@@ -400,15 +476,21 @@ async function startServer(): Promise<void> {
     }
 
     clearFailedLogins(throttleKey);
-    const token = createSession(email);
-    appendAuditLog(db, 'BASARILI_GIRIS', email, 'Yönetim paneline giriş yapıldı.', ip);
+    const token = createSession(email, role);
+    appendAuditLog(
+      db,
+      'BASARILI_GIRIS',
+      email,
+      role === 'admin' ? 'Yönetici olarak panele giriş yapıldı.' : 'Kullanıcı olarak panele giriş yapıldı.',
+      ip
+    );
     saveDatabase(db);
 
-    res.json({ token, email });
+    res.json({ token, email, role });
   });
 
-  app.get('/api/auth/me', requireAdmin, (req: AuthedRequest, res) => {
-    res.json({ email: req.adminEmail });
+  app.get('/api/auth/me', requireAuth, (req: AuthedRequest, res) => {
+    res.json({ email: req.adminEmail, role: req.userRole ?? 'user' });
   });
 
   app.post('/api/auth/logout', (req, res) => {
@@ -421,7 +503,7 @@ async function startServer(): Promise<void> {
         db,
         'CIKIS',
         session.email,
-        'Yönetici oturumu sonlandırıldı.',
+        'Oturum sonlandırıldı.',
         getClientIp(req.headers, req.socket.remoteAddress)
       );
       saveDatabase(db);
@@ -429,10 +511,19 @@ async function startServer(): Promise<void> {
     res.json({ ok: true });
   });
 
-  // Protected Admin routes
-  app.get('/api/admin/dashboard', requireAdmin, (_req: AuthedRequest, res) => {
+  // Protected Dashboard route (strictly scoped by role)
+  app.get('/api/admin/dashboard', requireAuth, (req: AuthedRequest, res) => {
     const db = loadDatabase();
+    if (req.userRole !== 'admin') {
+      res.json({
+        userRole: 'user' as PanelUserRole,
+        appointments: db.appointments,
+        contactMessages: db.contactMessages,
+      });
+      return;
+    }
     res.json({
+      userRole: 'admin' as PanelUserRole,
       settings: db.settings,
       heroSlides: [...db.heroSlides].sort((a, b) => a.order - b.order),
       doctors: [...db.doctors].sort((a, b) => a.order - b.order),
@@ -440,9 +531,161 @@ async function startServer(): Promise<void> {
       appointments: db.appointments,
       contactMessages: db.contactMessages,
       auditLogs: db.auditLogs.slice(0, 60),
+      users: listAllPanelUsers(db),
       adminEmail: db.adminUser?.email ?? getEnvAdminCredentials()?.email ?? '',
       usingEnvOverride: Boolean(getEnvAdminCredentials()),
     });
+  });
+
+  // Admin-only user management routes
+  app.get('/api/admin/users', requireAdmin, (_req: AuthedRequest, res) => {
+    const db = loadDatabase();
+    res.json({ users: listAllPanelUsers(db) });
+  });
+
+  app.post('/api/admin/users', requireAdmin, (req: AuthedRequest, res) => {
+    const ip = getClientIp(req.headers, req.socket.remoteAddress);
+    const name = sanitizeText(req.body?.name, 100);
+    const email = sanitizeText(req.body?.email, 160).toLowerCase();
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const roleRaw = sanitizeText(req.body?.role, 20) as PanelUserRole;
+    const role: PanelUserRole = ALLOWED_PANEL_ROLES.has(roleRaw) ? roleRaw : 'user';
+
+    if (name.length < 2) {
+      res.status(400).json({ error: 'Lütfen geçerli bir ad soyad girin.' });
+      return;
+    }
+    if (!isValidEmail(email)) {
+      res.status(400).json({ error: 'Lütfen geçerli bir e-posta adresi girin.' });
+      return;
+    }
+    if (!password) {
+      res.status(400).json({ error: 'Lütfen bir şifre girin.' });
+      return;
+    }
+    if (password.length > 128) {
+      res.status(400).json({ error: 'Şifre en fazla 128 karakter olabilir.' });
+      return;
+    }
+
+    const db = loadDatabase();
+    if (!Array.isArray(db.users)) db.users = [];
+    const envAdmin = getEnvAdminCredentials();
+    const duplicate =
+      (envAdmin && envAdmin.email === email) ||
+      (db.adminUser && db.adminUser.email.toLowerCase() === email) ||
+      db.users.some((u) => u.email.toLowerCase() === email);
+    if (duplicate) {
+      res.status(409).json({ error: 'Bu e-posta adresiyle kayıtlı bir kullanıcı zaten var.' });
+      return;
+    }
+
+    const { salt, hash } = hashPassword(password);
+    const now = new Date().toISOString();
+    const user: PanelUserRecord = {
+      id: crypto.randomUUID(),
+      name,
+      email,
+      role,
+      passwordSalt: salt,
+      passwordHash: hash,
+      createdAt: now,
+      updatedAt: now,
+    };
+    db.users.push(user);
+    appendAuditLog(
+      db,
+      'KULLANICI_EKLEME',
+      req.adminEmail ?? 'admin',
+      `${email} (${role === 'admin' ? 'Yönetici' : 'Kullanıcı'})`,
+      ip
+    );
+    saveDatabase(db);
+    res.status(201).json({ user: toUserSummary(user), users: listAllPanelUsers(db) });
+  });
+
+  app.patch('/api/admin/users/:id/role', requireAdmin, (req: AuthedRequest, res) => {
+    const ip = getClientIp(req.headers, req.socket.remoteAddress);
+    const roleRaw = sanitizeText(req.body?.role, 20) as PanelUserRole;
+    if (!ALLOWED_PANEL_ROLES.has(roleRaw)) {
+      res.status(400).json({ error: 'Geçersiz yetki türü.' });
+      return;
+    }
+    const targetId = req.params.id;
+    if (targetId === 'env-admin' || targetId === 'primary-admin') {
+      res.status(400).json({ error: 'Ana yönetici yetkisi değiştirilemez.' });
+      return;
+    }
+
+    const db = loadDatabase();
+    if (!Array.isArray(db.users)) db.users = [];
+    const target = db.users.find((u) => u.id === targetId);
+    if (!target) {
+      res.status(404).json({ error: 'Kullanıcı bulunamadı.' });
+      return;
+    }
+    if (req.adminEmail && target.email.toLowerCase() === req.adminEmail.toLowerCase() && roleRaw !== 'admin') {
+      res.status(400).json({ error: 'Kendi yönetici yetkinizi kaldıramazsınız.' });
+      return;
+    }
+
+    const otherAdminExists =
+      Boolean(getEnvAdminCredentials()) ||
+      Boolean(db.adminUser) ||
+      db.users.some((u) => u.id !== target.id && u.role === 'admin');
+    if (target.role === 'admin' && roleRaw !== 'admin' && !otherAdminExists) {
+      res.status(400).json({ error: 'Sistemde en az bir yönetici hesabı bulunmalıdır.' });
+      return;
+    }
+
+    target.role = roleRaw;
+    target.updatedAt = new Date().toISOString();
+    revokeSessionsForEmail(target.email);
+    appendAuditLog(
+      db,
+      'KULLANICI_YETKI',
+      req.adminEmail ?? 'admin',
+      `${target.email} -> ${roleRaw === 'admin' ? 'Yönetici' : 'Kullanıcı'}`,
+      ip
+    );
+    saveDatabase(db);
+    res.json({ user: toUserSummary(target), users: listAllPanelUsers(db) });
+  });
+
+  app.delete('/api/admin/users/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const ip = getClientIp(req.headers, req.socket.remoteAddress);
+    const targetId = req.params.id;
+    if (targetId === 'env-admin' || targetId === 'primary-admin') {
+      res.status(400).json({ error: 'Ana yönetici hesabı silinemez.' });
+      return;
+    }
+
+    const db = loadDatabase();
+    if (!Array.isArray(db.users)) db.users = [];
+    const idx = db.users.findIndex((u) => u.id === targetId);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Kullanıcı bulunamadı.' });
+      return;
+    }
+    const target = db.users[idx];
+    if (req.adminEmail && target.email.toLowerCase() === req.adminEmail.toLowerCase()) {
+      res.status(400).json({ error: 'Kendi aktif hesabınızı silemezsiniz.' });
+      return;
+    }
+    const otherAdminExists =
+      Boolean(getEnvAdminCredentials()) ||
+      Boolean(db.adminUser) ||
+      db.users.some((u) => u.id !== target.id && u.role === 'admin');
+    if (target.role === 'admin' && !otherAdminExists) {
+      res.status(400).json({ error: 'Sistemde en az bir yönetici hesabı bulunmalıdır.' });
+      return;
+    }
+
+    db.users.splice(idx, 1);
+    revokeSessionsForEmail(target.email);
+    appendAuditLog(db, 'KULLANICI_SILME', req.adminEmail ?? 'admin', target.email, ip);
+    saveDatabase(db);
+    res.json({ ok: true, users: listAllPanelUsers(db) });
   });
 
   app.put('/api/admin/settings', requireAdmin, (req: AuthedRequest, res) => {
@@ -460,7 +703,7 @@ async function startServer(): Promise<void> {
         ? sanitizeText(body.email, 160).toLowerCase()
         : db.settings.email,
       address: sanitizeText(body.address, 260) || db.settings.address,
-      city: sanitizeText(body.city, 80) || db.settings.city,
+      city: typeof body.city === 'string' ? sanitizeText(body.city, 80) : db.settings.city,
       workingHoursWeekdays: sanitizeText(body.workingHoursWeekdays, 80) || db.settings.workingHoursWeekdays,
       workingHoursSaturday: sanitizeText(body.workingHoursSaturday, 80) || db.settings.workingHoursSaturday,
       workingHoursSunday: sanitizeText(body.workingHoursSunday, 80) || db.settings.workingHoursSunday,
@@ -524,14 +767,17 @@ async function startServer(): Promise<void> {
       name: sanitizeText(req.body?.name, 120),
       title: sanitizeText(req.body?.title, 80) || 'Diş Hekimi',
       specialty: sanitizeText(req.body?.specialty, 160),
-      experienceYears: Math.max(0, Math.min(60, Number(req.body?.experienceYears) || 1)),
+      experienceYears:
+        req.body?.experienceYears !== undefined
+          ? Math.max(0, Math.min(60, Number(req.body?.experienceYears) || 0))
+          : 0,
       education: sanitizeText(req.body?.education, 260),
       bio: sanitizeText(req.body?.bio, 1000),
       photoUrl: sanitizeSafeImageUrl(req.body?.photoUrl),
       order: db.doctors.length + 1,
     };
-    if (!doctor.name || !doctor.specialty) {
-      res.status(400).json({ error: 'Hekim adı ve uzmanlık alanı zorunludur.' });
+    if (!doctor.name) {
+      res.status(400).json({ error: 'Hekim adı zorunludur.' });
       return;
     }
     db.doctors.push(doctor);
@@ -552,9 +798,18 @@ async function startServer(): Promise<void> {
       ...existing,
       name: sanitizeText(req.body?.name, 120) || existing.name,
       title: sanitizeText(req.body?.title, 80) || existing.title,
-      specialty: sanitizeText(req.body?.specialty, 160) || existing.specialty,
-      experienceYears: Math.max(0, Math.min(60, Number(req.body?.experienceYears ?? existing.experienceYears) || 0)),
-      education: sanitizeText(req.body?.education, 260),
+      specialty:
+        typeof req.body?.specialty === 'string'
+          ? sanitizeText(req.body.specialty, 160)
+          : existing.specialty,
+      experienceYears:
+        req.body?.experienceYears !== undefined
+          ? Math.max(0, Math.min(60, Number(req.body.experienceYears) || 0))
+          : existing.experienceYears,
+      education:
+        typeof req.body?.education === 'string'
+          ? sanitizeText(req.body.education, 260)
+          : existing.education,
       bio: sanitizeText(req.body?.bio, 1000),
       photoUrl: sanitizeSafeImageUrl(req.body?.photoUrl),
     };
@@ -633,7 +888,7 @@ async function startServer(): Promise<void> {
     res.json({ ok: true });
   });
 
-  app.patch('/api/admin/appointments/:id', requireAdmin, (req: AuthedRequest, res) => {
+  app.patch('/api/admin/appointments/:id', requireAuth, (req: AuthedRequest, res) => {
     const status = sanitizeText(req.body?.status, 30) as AppointmentStatus;
     if (!ALLOWED_APPOINTMENT_STATUSES.has(status)) {
       res.status(400).json({ error: 'Geçersiz randevu durumu.' });
@@ -649,7 +904,7 @@ async function startServer(): Promise<void> {
     appendAuditLog(
       db,
       'RANDEVU_DURUM',
-      req.adminEmail ?? 'admin',
+      req.adminEmail ?? 'kullanici',
       `${appt.referenceCode} -> ${status}`,
       getClientIp(req.headers, req.socket.remoteAddress)
     );
@@ -657,7 +912,7 @@ async function startServer(): Promise<void> {
     res.json({ appointment: appt });
   });
 
-  app.patch('/api/admin/messages/:id/read', requireAdmin, (req: AuthedRequest, res) => {
+  app.patch('/api/admin/messages/:id/read', requireAuth, (req: AuthedRequest, res) => {
     const db = loadDatabase();
     const msg = db.contactMessages.find((m) => m.id === req.params.id);
     if (!msg) {
@@ -706,33 +961,63 @@ async function startServer(): Promise<void> {
     res.status(201).json({ url: `/api/uploads/${filename}` });
   });
 
-  // Change admin password (when not controlled by env override)
-  app.post('/api/admin/password', requireAdmin, (req: AuthedRequest, res) => {
-    if (getEnvAdminCredentials()) {
-      res.status(400).json({ error: 'Yönetici bilgileri sunucu ortam değişkenlerinden yönetiliyor.' });
+  // Change own password (for adminUser or panel users; blocked for env-managed admin)
+  app.post('/api/admin/password', requireAuth, (req: AuthedRequest, res) => {
+    const envAdmin = getEnvAdminCredentials();
+    const actorEmail = (req.adminEmail ?? '').toLowerCase();
+    if (envAdmin && actorEmail === envAdmin.email) {
+      res.status(400).json({ error: 'Ana yönetici bilgileri sunucu ortam değişkenlerinden yönetiliyor.' });
       return;
     }
     const currentPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
     const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+    if (!newPassword) {
+      res.status(400).json({ error: 'Lütfen yeni bir şifre girin.' });
+      return;
+    }
+    if (newPassword.length > 128) {
+      res.status(400).json({ error: 'Şifre en fazla 128 karakter olabilir.' });
+      return;
+    }
+
     const db = loadDatabase();
-    if (!db.adminUser || !verifyPassword(currentPassword, db.adminUser.passwordSalt, db.adminUser.passwordHash)) {
+
+    if (db.adminUser && db.adminUser.email.toLowerCase() === actorEmail) {
+      const strengthError = validatePasswordStrength(newPassword);
+      if (strengthError) {
+        res.status(400).json({ error: strengthError });
+        return;
+      }
+      if (!verifyPassword(currentPassword, db.adminUser.passwordSalt, db.adminUser.passwordHash)) {
+        res.status(400).json({ error: 'Mevcut şifreniz doğrulanamadı.' });
+        return;
+      }
+      const { salt, hash } = hashPassword(newPassword);
+      db.adminUser.passwordSalt = salt;
+      db.adminUser.passwordHash = hash;
+      db.adminUser.updatedAt = new Date().toISOString();
+      appendAuditLog(db, 'SIFRE_DEGISIKLIGI', actorEmail, 'Yönetici şifresi yenilendi.', getClientIp(req.headers, req.socket.remoteAddress));
+      saveDatabase(db);
+      revokeAllSessions();
+      const newToken = createSession(db.adminUser.email, 'admin');
+      res.json({ token: newToken, message: 'Şifreniz güncellendi ve diğer oturumlar kapatıldı.' });
+      return;
+    }
+
+    const userRecord = (db.users ?? []).find((u) => u.email.toLowerCase() === actorEmail);
+    if (!userRecord || !verifyPassword(currentPassword, userRecord.passwordSalt, userRecord.passwordHash)) {
       res.status(400).json({ error: 'Mevcut şifreniz doğrulanamadı.' });
       return;
     }
-    const strengthError = validatePasswordStrength(newPassword);
-    if (strengthError) {
-      res.status(400).json({ error: strengthError });
-      return;
-    }
     const { salt, hash } = hashPassword(newPassword);
-    db.adminUser.passwordSalt = salt;
-    db.adminUser.passwordHash = hash;
-    db.adminUser.updatedAt = new Date().toISOString();
-    appendAuditLog(db, 'SIFRE_DEGISIKLIGI', req.adminEmail ?? 'admin', 'Yönetici şifresi yenilendi.', getClientIp(req.headers, req.socket.remoteAddress));
+    userRecord.passwordSalt = salt;
+    userRecord.passwordHash = hash;
+    userRecord.updatedAt = new Date().toISOString();
+    appendAuditLog(db, 'SIFRE_DEGISIKLIGI', actorEmail, 'Kullanıcı şifresi yenilendi.', getClientIp(req.headers, req.socket.remoteAddress));
     saveDatabase(db);
-    revokeAllSessions();
-    const newToken = createSession(db.adminUser.email);
-    res.json({ token: newToken, message: 'Şifreniz güncellendi ve diğer oturumlar kapatıldı.' });
+    revokeSessionsForEmail(userRecord.email);
+    const newToken = createSession(userRecord.email, userRecord.role);
+    res.json({ token: newToken, message: 'Şifreniz güncellendi.' });
   });
 
   // ASP.NET Framework 4.8.0 (Windows / Plesk / IIS) package preview & ZIP export
@@ -788,7 +1073,7 @@ async function startServer(): Promise<void> {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Mavi Dent server running on http://localhost:${PORT}`);
+    console.log(`Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği server running on http://localhost:${PORT}`);
   });
 }
 

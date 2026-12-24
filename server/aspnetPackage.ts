@@ -667,7 +667,7 @@ public static class ClinicRepository
     path: 'App_Data/schema.sql',
     description: 'SQL Server tabloları, indeksler ve başlangıç içerikleri (varsayılan şifre içermez).',
     category: 'Veritabanı',
-    content: `-- Mavi Dent ASP.NET Framework 4.8.0 Veritabanı Şeması (MSSQL)
+    content: `-- Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği ASP.NET Framework 4.8.0 Veritabanı Şeması (MSSQL)
 -- Plesk > Veritabanları > phpMyAdmin/MSSQL Yönetim ekranından çalıştırın.
 
 CREATE TABLE SiteSettings (
@@ -762,11 +762,11 @@ CREATE TABLE AuditLogs (
 
 -- Başlangıç Verileri
 INSERT INTO SiteSettings (Id, ClinicName, Phone, WhatsappNumber, WhatsappGreeting, Email, Address, AboutStory, Mission, Vision)
-VALUES (1, N'Mavi Dent', N'+90 212 555 01 48', N'905325550148',
-        N'Merhaba, Mavi Dent kliniğinden randevu ve tedavi bilgisi almak istiyorum.',
-        N'iletisim@mavidentklinik.com',
-        N'Bağdat Caddesi No: 214, Kat: 3, Kadıköy, İstanbul',
-        N'Mavi Dent, dijital görüntüleme ve minimal invaziv diş hekimliği yaklaşımını bir araya getirir.',
+VALUES (1, N'Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği', N'+90 530 646 82 92', N'905306468292',
+        N'Merhaba, Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği''nden randevu ve tedavi bilgisi almak istiyorum.',
+        N'info@ziyapasadis.com',
+        N'Kurtuluş, 64009. Sk. Atakan Apt B Blok Kat:2 Daire:4, 01130 Seyhan/Adana',
+        N'Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği, dijital görüntüleme ve minimal invaziv diş hekimliği yaklaşımını bir araya getirir.',
         N'Kanıta dayalı yöntemler ve yüksek sterilizasyon disiplini ile ağız ve diş sağlığını korumak.',
         N'Dijital diş hekimliği standartlarını belirleyen güvenilir bir sağlık kurumu olmak.');
 
@@ -797,7 +797,7 @@ INSERT INTO Treatments (Title, Category, Duration, ShortDescription, Details, Di
 <head runat="server">
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title><asp:ContentPlaceHolder ID="TitleContent" runat="server">Mavi Dent</asp:ContentPlaceHolder></title>
+    <title><asp:ContentPlaceHolder ID="TitleContent" runat="server">Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği</asp:ContentPlaceHolder></title>
     <link rel="stylesheet" href="<%= ResolveUrl("~/Content/site.css") %>" />
 </head>
 <body>
@@ -847,10 +847,10 @@ using System.Web;
 
 public partial class SiteMaster : System.Web.UI.MasterPage
 {
-    public string ClinicNameEncoded { get; private set; } = "Mavi Dent";
+    public string ClinicNameEncoded { get; private set; } = "Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği";
     public string AddressEncoded { get; private set; } = "";
     public string PhoneEncoded { get; private set; } = "";
-    public string WhatsappHref { get; private set; } = "https://wa.me/905325550148";
+    public string WhatsappHref { get; private set; } = "https://wa.me/905306468292";
 
     protected void Page_Load(object sender, EventArgs e)
     {
@@ -874,7 +874,7 @@ public partial class SiteMaster : System.Web.UI.MasterPage
     category: 'Arayüz',
     content: `<%@ Page Title="Ana Sayfa" Language="C#" MasterPageFile="~/Site.master" AutoEventWireup="true" CodeFile="Default.aspx.cs" Inherits="DefaultPage" %>
 
-<asp:Content ID="TitleC" ContentPlaceHolderID="TitleContent" runat="server">Mavi Dent — Ana Sayfa</asp:Content>
+<asp:Content ID="TitleC" ContentPlaceHolderID="TitleContent" runat="server">Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği — Ana Sayfa</asp:Content>
 <asp:Content ID="MainC" ContentPlaceHolderID="MainContent" runat="server">
     <section class="hero-slider" id="heroSlider">
         <asp:Repeater ID="rptSlides" runat="server">
@@ -1011,7 +1011,7 @@ public partial class DefaultPage : System.Web.UI.Page
     description: 'Kurumsal sayfası: klinik hikayesi, misyon ve vizyon metinleri.',
     category: 'Arayüz',
     content: `<%@ Page Title="Kurumsal" Language="C#" MasterPageFile="~/Site.master" AutoEventWireup="true" CodeFile="Kurumsal.aspx.cs" Inherits="KurumsalPage" %>
-<asp:Content ID="TitleC" ContentPlaceHolderID="TitleContent" runat="server">Kurumsal — Mavi Dent</asp:Content>
+<asp:Content ID="TitleC" ContentPlaceHolderID="TitleContent" runat="server">Kurumsal — Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği</asp:Content>
 <asp:Content ID="MainC" ContentPlaceHolderID="MainContent" runat="server">
     <section class="container section">
         <h1>Kurumsal</h1>
@@ -1051,7 +1051,7 @@ public partial class KurumsalPage : System.Web.UI.Page
     description: 'Hekimlerimiz listeleme sayfası.',
     category: 'Arayüz',
     content: `<%@ Page Title="Hekimlerimiz" Language="C#" MasterPageFile="~/Site.master" AutoEventWireup="true" CodeFile="Hekimlerimiz.aspx.cs" Inherits="HekimlerimizPage" %>
-<asp:Content ID="TitleC" ContentPlaceHolderID="TitleContent" runat="server">Hekimlerimiz — Mavi Dent</asp:Content>
+<asp:Content ID="TitleC" ContentPlaceHolderID="TitleContent" runat="server">Hekimlerimiz — Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği</asp:Content>
 <asp:Content ID="MainC" ContentPlaceHolderID="MainContent" runat="server">
     <section class="container section">
         <h1>Hekimlerimiz</h1>
@@ -1095,7 +1095,7 @@ public partial class HekimlerimizPage : System.Web.UI.Page
     description: 'Tedavi uygulamaları listeleme sayfası.',
     category: 'Arayüz',
     content: `<%@ Page Title="Uygulamalar" Language="C#" MasterPageFile="~/Site.master" AutoEventWireup="true" CodeFile="Uygulamalar.aspx.cs" Inherits="UygulamalarPage" %>
-<asp:Content ID="TitleC" ContentPlaceHolderID="TitleContent" runat="server">Uygulamalar — Mavi Dent</asp:Content>
+<asp:Content ID="TitleC" ContentPlaceHolderID="TitleContent" runat="server">Uygulamalar — Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği</asp:Content>
 <asp:Content ID="MainC" ContentPlaceHolderID="MainContent" runat="server">
     <section class="container section">
         <h1>Uygulamalar</h1>
@@ -1139,7 +1139,7 @@ public partial class UygulamalarPage : System.Web.UI.Page
     description: 'İletişim bilgileri ve Anti-CSRF korumalı mesaj gönderme formu.',
     category: 'Arayüz',
     content: `<%@ Page Title="İletişim" Language="C#" MasterPageFile="~/Site.master" AutoEventWireup="true" CodeFile="Iletisim.aspx.cs" Inherits="IletisimPage" %>
-<asp:Content ID="TitleC" ContentPlaceHolderID="TitleContent" runat="server">İletişim — Mavi Dent</asp:Content>
+<asp:Content ID="TitleC" ContentPlaceHolderID="TitleContent" runat="server">İletişim — Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği</asp:Content>
 <asp:Content ID="MainC" ContentPlaceHolderID="MainContent" runat="server">
     <section class="container section">
         <h1>İletişim</h1>
@@ -1207,7 +1207,7 @@ public partial class IletisimPage : System.Web.UI.Page
     category: 'Yönetim',
     content: `<%@ Page Title="Yönetici Girişi" Language="C#" MasterPageFile="~/Site.master" AutoEventWireup="true" CodeFile="Login.aspx.cs" Inherits="AdminLoginPage" %>
 
-<asp:Content ID="TitleC" ContentPlaceHolderID="TitleContent" runat="server">Yönetici Girişi — Mavi Dent</asp:Content>
+<asp:Content ID="TitleC" ContentPlaceHolderID="TitleContent" runat="server">Yönetici Girişi — Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği</asp:Content>
 <asp:Content ID="MainC" ContentPlaceHolderID="MainContent" runat="server">
     <section class="container auth-box">
         <h1><asp:Literal ID="litHeading" runat="server" /></h1>
@@ -1324,7 +1324,7 @@ public partial class AdminLoginPage : System.Web.UI.Page
     category: 'Yönetim',
     content: `<%@ Page Title="Yönetim Paneli" Language="C#" MasterPageFile="~/Site.master" AutoEventWireup="true" CodeFile="Panel.aspx.cs" Inherits="AdminPanelPage" %>
 
-<asp:Content ID="TitleC" ContentPlaceHolderID="TitleContent" runat="server">Yönetim Paneli — Mavi Dent</asp:Content>
+<asp:Content ID="TitleC" ContentPlaceHolderID="TitleContent" runat="server">Yönetim Paneli — Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği</asp:Content>
 <asp:Content ID="MainC" ContentPlaceHolderID="MainContent" runat="server">
     <section class="container section">
         <div class="panel-header">
@@ -1476,7 +1476,7 @@ input, select, textarea { width: 100%; padding: 10px 12px; border: 1px solid #CB
     path: 'KURULUM_PLESK_IIS.md',
     description: 'Windows Hosting / Plesk / IIS ve MSSQL üzerinde adım adım kurulum ve güvenlik kontrol listesi.',
     category: 'Kurulum',
-    content: `# Mavi Dent — ASP.NET Framework 4.8.0 (Windows / Plesk / IIS) Kurulum Rehberi
+    content: `# Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği — ASP.NET Framework 4.8.0 (Windows / Plesk / IIS) Kurulum Rehberi
 
 ## 1. Gereksinimler
 - Windows Server + IIS 10 (Plesk Obsidian önerilir)

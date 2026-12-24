@@ -1,11 +1,11 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   Calendar,
-  Download,
   FileCode2,
   Images,
   LogOut,
   Mail,
+  Pencil,
   Plus,
   Save,
   Settings,
@@ -13,15 +13,19 @@ import {
   Stethoscope,
   Trash2,
   Upload,
+  UserPlus,
+  Users,
+  X,
 } from 'lucide-react';
 import type {
   Appointment,
   AppointmentStatus,
-  AspNetFileSummary,
   AuditLogEntry,
   ContactMessage,
   Doctor,
   HeroSlide,
+  PanelUserRole,
+  PanelUserSummary,
   SiteSettings,
   Treatment,
 } from '../types/clinic.ts';
@@ -30,6 +34,7 @@ import { ClinicImage } from '../components/ClinicImage.tsx';
 interface AdminPanelProps {
   token: string;
   adminEmail: string;
+  userRole: PanelUserRole;
   onLogout: () => void;
   onTokenRotated: (newToken: string) => void;
   onSiteContentUpdated: () => void;
@@ -43,28 +48,30 @@ type TabId =
   | 'settings'
   | 'doctors'
   | 'treatments'
-  | 'aspnet'
+  | 'users'
   | 'security';
 
-const TABS: { id: TabId; label: string; icon: typeof Calendar }[] = [
+const TABS: { id: TabId; label: string; icon: typeof Calendar; adminOnly?: boolean }[] = [
   { id: 'appointments', label: 'Randevular', icon: Calendar },
   { id: 'messages', label: 'Mesajlar', icon: Mail },
-  { id: 'slides', label: 'Ana Ekran (4 Fotoğraf)', icon: Images },
-  { id: 'settings', label: 'Kurumsal & İletişim', icon: Settings },
-  { id: 'doctors', label: 'Hekimlerimiz', icon: Stethoscope },
-  { id: 'treatments', label: 'Uygulamalar', icon: FileCode2 },
-  { id: 'aspnet', label: 'ASP.NET 4.8 (IIS)', icon: Download },
-  { id: 'security', label: 'Güvenlik', icon: Shield },
+  { id: 'slides', label: 'Ana Ekran (4 Fotoğraf)', icon: Images, adminOnly: true },
+  { id: 'settings', label: 'Kurumsal & İletişim', icon: Settings, adminOnly: true },
+  { id: 'doctors', label: 'Hekimlerimiz', icon: Stethoscope, adminOnly: true },
+  { id: 'treatments', label: 'Uygulamalar', icon: FileCode2, adminOnly: true },
+  { id: 'users', label: 'Kullanıcılar', icon: Users, adminOnly: true },
+  { id: 'security', label: 'Güvenlik', icon: Shield, adminOnly: true },
 ];
 
 export function AdminPanel({
   token,
   adminEmail,
+  userRole,
   onLogout,
   onTokenRotated,
   onSiteContentUpdated,
   onBackToSite,
 }: AdminPanelProps) {
+  const [effectiveRole, setEffectiveRole] = useState<PanelUserRole>(userRole);
   const [activeTab, setActiveTab] = useState<TabId>('appointments');
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -76,21 +83,17 @@ export function AdminPanel({
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [messages, setMessages] = useState<ContactMessage[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [users, setUsers] = useState<PanelUserSummary[]>([]);
   const [usingEnvOverride, setUsingEnvOverride] = useState(false);
 
-  // ASP.NET 4.8 package state
-  const [aspNetFiles, setAspNetFiles] = useState<AspNetFileSummary[]>([]);
-  const [selectedFilePath, setSelectedFilePath] = useState<string>('Web.config');
-  const [selectedFileContent, setSelectedFileContent] = useState<string>('');
-  const [downloadingZip, setDownloadingZip] = useState(false);
+  const isAdmin = effectiveRole === 'admin';
+  const visibleTabs = isAdmin ? TABS : TABS.filter((tab) => !tab.adminOnly);
 
-  // New doctor / treatment form states
+  // New / Edit doctor form state
+  const [editingDoctorId, setEditingDoctorId] = useState<string | null>(null);
   const [newDoctor, setNewDoctor] = useState({
     name: '',
     title: 'Uzman Diş Hekimi',
-    specialty: '',
-    experienceYears: 5,
-    education: '',
     bio: '',
     photoUrl: '',
   });
@@ -111,6 +114,19 @@ export function AdminPanel({
   // Password change state
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+
+  // New user form state
+  const [newUser, setNewUser] = useState<{
+    name: string;
+    email: string;
+    password: string;
+    role: PanelUserRole;
+  }>({
+    name: '',
+    email: '',
+    password: '',
+    role: 'user',
+  });
 
   const authHeaders = {
     'Content-Type': 'application/json',
@@ -135,14 +151,22 @@ export function AdminPanel({
         return;
       }
       const data = await res.json();
-      setSettings(data.settings);
-      setHeroSlides(data.heroSlides || []);
-      setDoctors(data.doctors || []);
-      setTreatments(data.treatments || []);
+      const serverRole: PanelUserRole = data.userRole === 'user' ? 'user' : 'admin';
+      setEffectiveRole(serverRole);
+      if (serverRole !== 'admin') {
+        setActiveTab((curr) => (curr === 'messages' ? 'messages' : 'appointments'));
+      }
       setAppointments(data.appointments || []);
       setMessages(data.contactMessages || []);
-      setAuditLogs(data.auditLogs || []);
-      setUsingEnvOverride(Boolean(data.usingEnvOverride));
+      if (serverRole === 'admin') {
+        setSettings(data.settings);
+        setHeroSlides(data.heroSlides || []);
+        setDoctors(data.doctors || []);
+        setTreatments(data.treatments || []);
+        setAuditLogs(data.auditLogs || []);
+        setUsers(data.users || []);
+        setUsingEnvOverride(Boolean(data.usingEnvOverride));
+      }
     } catch {
       flash('err', 'Yönetim verileri yüklenemedi.');
     } finally {
@@ -151,65 +175,12 @@ export function AdminPanel({
   };
 
   useEffect(() => {
-    fetchDashboard();
-  }, [token]);
+    setEffectiveRole(userRole);
+  }, [userRole]);
 
   useEffect(() => {
-    if (activeTab !== 'aspnet' || aspNetFiles.length > 0) return;
-    fetch('/api/admin/aspnet-files', { headers: { Authorization: `Bearer ${token}` } })
-      .then((res) => res.json())
-      .then((data) => {
-        if (Array.isArray(data?.files)) {
-          setAspNetFiles(data.files);
-          if (data.files[0]?.path) {
-            loadAspNetFile(data.files[0].path);
-          }
-        }
-      })
-      .catch(() => flash('err', 'ASP.NET paket listesi yüklenemedi.'));
-  }, [activeTab]);
-
-  const loadAspNetFile = async (filePath: string) => {
-    setSelectedFilePath(filePath);
-    try {
-      const res = await fetch(`/api/admin/aspnet-file?path=${encodeURIComponent(filePath)}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setSelectedFileContent(data.content || '');
-      }
-    } catch {
-      setSelectedFileContent('Dosya içeriği okunamadı.');
-    }
-  };
-
-  const handleDownloadZip = async () => {
-    setDownloadingZip(true);
-    try {
-      const res = await fetch('/api/admin/export-aspnet', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) {
-        flash('err', 'ZIP paketi oluşturulamadı.');
-        return;
-      }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'mavident-aspnet48-plesk-iis.zip';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      flash('ok', 'ASP.NET Framework 4.8.0 paketi indirildi.');
-    } catch {
-      flash('err', 'İndirme sırasında bir hata oluştu.');
-    } finally {
-      setDownloadingZip(false);
-    }
-  };
+    fetchDashboard();
+  }, [token]);
 
   const handleUploadImage = async (
     file: File,
@@ -312,9 +283,62 @@ export function AdminPanel({
     }
   };
 
-  const handleAddDoctor = async (e: FormEvent) => {
+  const getDoctorInitials = (name: string) =>
+    name
+      .replace(/Uzm\.|Dt\.|Dr\.|Prof\.|Doç\./gi, '')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() ?? '')
+      .join('');
+
+  const resetDoctorForm = () => {
+    setEditingDoctorId(null);
+    setNewDoctor({
+      name: '',
+      title: 'Uzman Diş Hekimi',
+      bio: '',
+      photoUrl: '',
+    });
+  };
+
+  const handleEditDoctor = (doc: Doctor) => {
+    setEditingDoctorId(doc.id);
+    setNewDoctor({
+      name: doc.name,
+      title: doc.title,
+      bio: doc.bio || '',
+      photoUrl: doc.photoUrl || '',
+    });
+    window.setTimeout(() => {
+      document.getElementById('doctor-form')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 50);
+  };
+
+  const handleSaveDoctor = async (e: FormEvent) => {
     e.preventDefault();
     try {
+      if (editingDoctorId) {
+        const res = await fetch(`/api/admin/doctors/${encodeURIComponent(editingDoctorId)}`, {
+          method: 'PUT',
+          headers: authHeaders,
+          body: JSON.stringify(newDoctor),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          flash('err', data?.error || 'Hekim güncellenemedi.');
+          return;
+        }
+        setDoctors((prev) =>
+          prev.map((d) => (d.id === editingDoctorId ? data.doctor : d))
+        );
+        resetDoctorForm();
+        onSiteContentUpdated();
+        flash('ok', 'Hekim bilgileri düzenlendi ve kaydedildi.');
+        return;
+      }
+
       const res = await fetch('/api/admin/doctors', {
         method: 'POST',
         headers: authHeaders,
@@ -326,15 +350,7 @@ export function AdminPanel({
         return;
       }
       setDoctors((prev) => [...prev, data.doctor]);
-      setNewDoctor({
-        name: '',
-        title: 'Uzman Diş Hekimi',
-        specialty: '',
-        experienceYears: 5,
-        education: '',
-        bio: '',
-        photoUrl: '',
-      });
+      resetDoctorForm();
       onSiteContentUpdated();
       flash('ok', 'Yeni hekim eklendi.');
     } catch {
@@ -350,6 +366,9 @@ export function AdminPanel({
       });
       if (res.ok) {
         setDoctors((prev) => prev.filter((d) => d.id !== id));
+        if (editingDoctorId === id) {
+          resetDoctorForm();
+        }
         onSiteContentUpdated();
         flash('ok', 'Hekim silindi.');
       }
@@ -424,16 +443,83 @@ export function AdminPanel({
     }
   };
 
+  const handleCreateUser = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({
+          name: newUser.name.trim(),
+          email: newUser.email.trim(),
+          password: newUser.password,
+          role: newUser.role,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        flash('err', data?.error || 'Kullanıcı oluşturulamadı.');
+        return;
+      }
+      setUsers(data.users || []);
+      setNewUser({ name: '', email: '', password: '', role: 'user' });
+      flash('ok', 'Yeni kullanıcı hesabı oluşturuldu.');
+    } catch {
+      flash('err', 'Bağlantı hatası.');
+    }
+  };
+
+  const handleUpdateUserRole = async (id: string, role: PanelUserRole) => {
+    try {
+      const res = await fetch(`/api/admin/users/${encodeURIComponent(id)}/role`, {
+        method: 'PATCH',
+        headers: authHeaders,
+        body: JSON.stringify({ role }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        flash('err', data?.error || 'Yetki güncellenemedi.');
+        return;
+      }
+      setUsers(data.users || []);
+      flash('ok', 'Kullanıcı yetkisi güncellendi ve eski oturumu sonlandırıldı.');
+    } catch {
+      flash('err', 'Bağlantı hatası.');
+    }
+  };
+
+  const handleDeleteUser = async (id: string) => {
+    try {
+      const res = await fetch(`/api/admin/users/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        flash('err', data?.error || 'Kullanıcı silinemedi.');
+        return;
+      }
+      setUsers(data.users || []);
+      flash('ok', 'Kullanıcı hesabı silindi.');
+    } catch {
+      flash('err', 'Bağlantı hatası.');
+    }
+  };
+
   return (
     <div className="min-h-[80vh] bg-[#F2F7FC] py-10">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-center">
           <div>
             <p className="text-xs font-medium text-slate-500">
-              Yönetim Paneli <span aria-hidden="true">·</span> {adminEmail}
+              {isAdmin ? 'Yönetim Paneli' : 'Kullanıcı Paneli'} <span aria-hidden="true">·</span>{' '}
+              {adminEmail} <span aria-hidden="true">·</span>{' '}
+              <span className="font-semibold text-[#0B63B6]">
+                {isAdmin ? 'Yönetici' : 'Kullanıcı'}
+              </span>
             </p>
             <h1 className="font-display mt-1 text-2xl font-bold text-[#0C2340]">
-              Klinik İçerik ve Randevu Yönetimi
+              {isAdmin ? 'Klinik İçerik ve Randevu Yönetimi' : 'Randevu ve Mesaj Takibi'}
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -470,7 +556,7 @@ export function AdminPanel({
 
         {/* Navigation tabs */}
         <div className="mt-6 flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-white p-1.5">
-          {TABS.map((tab) => {
+          {visibleTabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
             return (
@@ -608,7 +694,7 @@ export function AdminPanel({
             )}
 
             {/* Ana Ekran 4 Fotoğraf */}
-            {activeTab === 'slides' && (
+            {isAdmin && activeTab === 'slides' && (
               <div className="space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
@@ -702,7 +788,7 @@ export function AdminPanel({
             )}
 
             {/* Kurumsal & İletişim Ayarları */}
-            {activeTab === 'settings' && settings && (
+            {isAdmin && activeTab === 'settings' && settings && (
               <form onSubmit={handleSaveSettings} className="space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <h2 className="font-display text-lg font-bold text-[#0C2340]">
@@ -744,7 +830,7 @@ export function AdminPanel({
                       type="text"
                       value={settings.whatsappNumber}
                       onChange={(e) => setSettings({ ...settings, whatsappNumber: e.target.value })}
-                      placeholder="905325550148"
+                      placeholder="905306468292"
                       className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
                     />
                   </div>
@@ -811,36 +897,81 @@ export function AdminPanel({
             )}
 
             {/* Hekimlerimiz */}
-            {activeTab === 'doctors' && (
+            {isAdmin && activeTab === 'doctors' && (
               <div className="space-y-8">
                 <div>
                   <h2 className="font-display text-lg font-bold text-[#0C2340]">
                     Mevcut Hekimler ({doctors.length})
                   </h2>
                   <div className="mt-4 divide-y divide-slate-200 border-t border-b border-slate-200">
-                    {doctors.map((doc) => (
-                      <div key={doc.id} className="flex flex-wrap items-center justify-between gap-4 py-4">
-                        <div>
-                          <p className="font-semibold text-[#0C2340]">{doc.name}</p>
-                          <p className="text-xs text-slate-600">
-                            {doc.title} · {doc.specialty} · {doc.experienceYears} yıl
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteDoctor(doc.id)}
-                          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-red-200 px-3 text-xs font-semibold text-red-700 hover:bg-red-50"
+                    {doctors.map((doc) => {
+                      const isEditing = editingDoctorId === doc.id;
+                      return (
+                        <div
+                          key={doc.id}
+                          className={`flex flex-wrap items-center justify-between gap-4 py-4 px-2 rounded-lg transition-colors ${
+                            isEditing ? 'bg-[#E6F1FB]/60' : ''
+                          }`}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          <span>Sil</span>
-                        </button>
-                      </div>
-                    ))}
+                          <div className="flex items-center gap-4 min-w-0">
+                            <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-[#F2F7FC]">
+                              <ClinicImage
+                                src={doc.photoUrl}
+                                alt={doc.name}
+                                initials={getDoctorInitials(doc.name)}
+                                className="h-full w-full object-cover object-top"
+                              />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-semibold text-[#0C2340] truncate">{doc.name}</p>
+                              <p className="text-xs text-slate-600">{doc.title}</p>
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleEditDoctor(doc)}
+                              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#0B63B6]/30 bg-white px-3 text-xs font-semibold text-[#0B63B6] hover:bg-[#E6F1FB]"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                              <span>Düzenle</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteDoctor(doc.id)}
+                              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              <span>Sil</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
 
-                <form onSubmit={handleAddDoctor} className="space-y-4 rounded-xl border border-slate-200 bg-[#F8FAFC] p-5">
-                  <h3 className="font-display text-base font-bold text-[#0C2340]">Yeni Hekim Ekle</h3>
+                <form
+                  id="doctor-form"
+                  onSubmit={handleSaveDoctor}
+                  className="space-y-4 rounded-xl border border-slate-200 bg-[#F8FAFC] p-5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-display text-base font-bold text-[#0C2340]">
+                      {editingDoctorId ? 'Hekim Bilgilerini Düzenle' : 'Yeni Hekim Ekle'}
+                    </h3>
+                    {editingDoctorId && (
+                      <button
+                        type="button"
+                        onClick={resetDoctorForm}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        <span>İptal</span>
+                      </button>
+                    )}
+                  </div>
+
                   <div className="grid gap-4 sm:grid-cols-2">
                     <input
                       required
@@ -851,30 +982,11 @@ export function AdminPanel({
                       className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm"
                     />
                     <input
-                      required
-                      type="text"
-                      placeholder="Uzmanlık Alanı"
-                      value={newDoctor.specialty}
-                      onChange={(e) => setNewDoctor({ ...newDoctor, specialty: e.target.value })}
-                      className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm"
-                    />
-                    <input
                       type="text"
                       placeholder="Unvan"
                       value={newDoctor.title}
                       onChange={(e) => setNewDoctor({ ...newDoctor, title: e.target.value })}
                       className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm"
-                    />
-                    <input
-                      type="number"
-                      min={0}
-                      max={60}
-                      placeholder="Deneyim (Yıl)"
-                      value={newDoctor.experienceYears}
-                      onChange={(e) =>
-                        setNewDoctor({ ...newDoctor, experienceYears: Number(e.target.value) || 0 })
-                      }
-                      className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm tabular-nums"
                     />
                   </div>
                   <textarea
@@ -885,9 +997,20 @@ export function AdminPanel({
                     className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                   />
                   <div className="flex flex-wrap items-center gap-3">
+                    {newDoctor.photoUrl && (
+                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white">
+                        <ClinicImage
+                          src={newDoctor.photoUrl}
+                          alt={newDoctor.name || 'Hekim fotoğrafı'}
+                          className="h-full w-full object-cover object-top"
+                        />
+                      </div>
+                    )}
                     <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                       <Upload className="h-4 w-4" />
-                      <span>{newDoctor.photoUrl ? 'Fotoğraf Yüklendi' : 'Hekim Fotoğrafı Yükle'}</span>
+                      <span>
+                        {newDoctor.photoUrl ? 'Fotoğrafı Değiştir' : 'Hekim Fotoğrafı Yükle'}
+                      </span>
                       <input
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
@@ -906,8 +1029,17 @@ export function AdminPanel({
                       type="submit"
                       className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0B63B6] px-5 text-sm font-semibold text-white hover:bg-[#094F94]"
                     >
-                      <Plus className="h-4 w-4" />
-                      <span>Hekimi Ekle</span>
+                      {editingDoctorId ? (
+                        <>
+                          <Save className="h-4 w-4" />
+                          <span>Düzenle ve Kaydet</span>
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="h-4 w-4" />
+                          <span>Hekimi Ekle</span>
+                        </>
+                      )}
                     </button>
                   </div>
                 </form>
@@ -915,7 +1047,7 @@ export function AdminPanel({
             )}
 
             {/* Uygulamalar */}
-            {activeTab === 'treatments' && (
+            {isAdmin && activeTab === 'treatments' && (
               <div className="space-y-8">
                 <div>
                   <h2 className="font-display text-lg font-bold text-[#0C2340]">
@@ -1005,71 +1137,138 @@ export function AdminPanel({
               </div>
             )}
 
-            {/* ASP.NET Framework 4.8.0 (Windows / Plesk / IIS) Paketi */}
-            {activeTab === 'aspnet' && (
-              <div className="space-y-6">
-                <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-center">
-                  <div>
-                    <h2 className="font-display text-lg font-bold text-[#0C2340]">
-                      ASP.NET Framework 4.8.0 (Windows / Plesk / IIS) Dağıtım Paketi
-                    </h2>
-                    <p className="mt-1 max-w-2xl text-sm text-slate-600">
-                      Windows Plesk/IIS sunucunuza doğrudan yükleyebileceğiniz sertleştirilmiş C# Web Forms, parametreli MSSQL veri katmanı, PBKDF2 kimlik doğrulama, Anti-CSRF korumalı Web.config ve kurulum rehberi.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={downloadingZip}
-                    onClick={handleDownloadZip}
-                    className="inline-flex h-11 shrink-0 items-center gap-2 rounded-lg bg-[#0B63B6] px-5 text-sm font-semibold text-white hover:bg-[#094F94] disabled:opacity-60"
-                  >
-                    <Download className="h-4 w-4" />
-                    <span>{downloadingZip ? 'Hazırlanıyor...' : 'ZIP Olarak İndir'}</span>
-                  </button>
-                </div>
-
-                <div className="grid gap-5 lg:grid-cols-12">
-                  <div className="space-y-1.5 lg:col-span-4">
-                    {aspNetFiles.map((f) => {
-                      const active = selectedFilePath === f.path;
+            {/* Kullanıcılar (Yalnızca Yönetici) */}
+            {isAdmin && activeTab === 'users' && (
+              <div className="space-y-8">
+                <div>
+                  <h2 className="font-display text-lg font-bold text-[#0C2340]">
+                    Panel Kullanıcıları ({users.length})
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-600">
+                    <strong>Yönetici</strong> yetkisi tüm sayfalara ve ayarlara erişebilir.{' '}
+                    <strong>Kullanıcı</strong> yetkisiyle giriş yapan hesaplar yalnızca{' '}
+                    <strong>Randevular</strong> ve <strong>Mesajlar</strong> bölümlerini görür.
+                  </p>
+                  <div className="mt-4 divide-y divide-slate-200 border-t border-b border-slate-200">
+                    {users.map((u) => {
+                      const isSelf = u.email.toLowerCase() === adminEmail.toLowerCase();
+                      const locked = Boolean(u.isPrimary || u.isEnvManaged || isSelf);
                       return (
-                        <button
-                          key={f.path}
-                          type="button"
-                          onClick={() => loadAspNetFile(f.path)}
-                          className={`flex w-full flex-col rounded-lg border px-3.5 py-2.5 text-left transition-colors ${
-                            active
-                              ? 'border-[#0B63B6] bg-[#E6F1FB]'
-                              : 'border-slate-200 bg-white hover:bg-slate-50'
-                          }`}
+                        <div
+                          key={u.id}
+                          className="flex flex-wrap items-center justify-between gap-4 py-4"
                         >
-                          <span className="font-mono text-xs font-medium text-[#0C2340]">
-                            {f.path}
-                          </span>
-                          <span className="mt-0.5 text-[11px] text-slate-500">
-                            {f.category} · {Math.max(1, Math.round(f.sizeBytes / 1024))} KB
-                          </span>
-                        </button>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-[#0C2340]">
+                              {u.name}
+                              {isSelf && (
+                                <span className="ml-2 text-xs font-medium text-slate-500">
+                                  (Aktif hesap)
+                                </span>
+                              )}
+                            </p>
+                            <p className="text-xs text-slate-600">{u.email}</p>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-2">
+                            {locked ? (
+                              <span className="text-xs font-semibold text-[#0B63B6]">
+                                {u.role === 'admin' ? 'Yönetici' : 'Kullanıcı'}
+                                {u.isEnvManaged ? ' · Ana Hesap' : ''}
+                              </span>
+                            ) : (
+                              <>
+                                <select
+                                  aria-label={`${u.email} yetkisi`}
+                                  value={u.role}
+                                  onChange={(e) =>
+                                    handleUpdateUserRole(u.id, e.target.value as PanelUserRole)
+                                  }
+                                  className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-800 focus:border-[#0B63B6] focus:outline-none"
+                                >
+                                  <option value="user">Kullanıcı</option>
+                                  <option value="admin">Yönetici</option>
+                                </select>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteUser(u.id)}
+                                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-50"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  <span>Sil</span>
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
                       );
                     })}
                   </div>
-
-                  <div className="lg:col-span-8">
-                    <div className="overflow-hidden rounded-xl border border-slate-200 bg-[#08182B]">
-                      <div className="border-b border-white/10 px-4 py-2.5 font-mono text-xs text-slate-300">
-                        {selectedFilePath}
-                      </div>
-                      <pre className="max-h-[460px] overflow-auto p-4 font-mono text-xs leading-relaxed text-slate-100">
-                        {selectedFileContent}
-                      </pre>
-                    </div>
-                  </div>
                 </div>
+
+                <form
+                  onSubmit={handleCreateUser}
+                  className="space-y-4 rounded-xl border border-slate-200 bg-[#F8FAFC] p-5"
+                >
+                  <h3 className="font-display text-base font-bold text-[#0C2340]">
+                    Yeni Kullanıcı Aç
+                  </h3>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <input
+                      required
+                      type="text"
+                      maxLength={100}
+                      placeholder="Ad Soyad"
+                      value={newUser.name}
+                      onChange={(e) => setNewUser({ ...newUser, name: e.target.value })}
+                      className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                    />
+                    <input
+                      required
+                      type="email"
+                      dir="ltr"
+                      maxLength={160}
+                      placeholder="E-posta adresi"
+                      value={newUser.email}
+                      onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
+                      className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                    />
+                    <input
+                      required
+                      type="password"
+                      dir="ltr"
+                      autoComplete="new-password"
+                      maxLength={128}
+                      placeholder="Şifre"
+                      value={newUser.password}
+                      onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+                      className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                    />
+                    <select
+                      aria-label="Kullanıcı yetkisi"
+                      value={newUser.role}
+                      onChange={(e) =>
+                        setNewUser({ ...newUser, role: e.target.value as PanelUserRole })
+                      }
+                      className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-[#0B63B6] focus:outline-none"
+                    >
+                      <option value="user">Kullanıcı (Sadece Randevular ve Mesajlar)</option>
+                      <option value="admin">Yönetici (Tam Yetki)</option>
+                    </select>
+                  </div>
+                  <button
+                    type="submit"
+                    className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0B63B6] px-5 text-sm font-semibold text-white hover:bg-[#094F94]"
+                  >
+                    <UserPlus className="h-4 w-4" />
+                    <span>Kullanıcı Oluştur</span>
+                  </button>
+                </form>
               </div>
             )}
 
             {/* Güvenlik */}
-            {activeTab === 'security' && (
+            {isAdmin && activeTab === 'security' && (
               <div className="space-y-8">
                 <div>
                   <h2 className="font-display text-lg font-bold text-[#0C2340]">

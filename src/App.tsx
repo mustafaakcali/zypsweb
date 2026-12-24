@@ -3,8 +3,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useState } from 'react';
-import type { PageId, PublicSitePayload } from './types/clinic.ts';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { PageId, PanelUserRole, PublicSitePayload } from './types/clinic.ts';
+import {
+  localizeDoctors,
+  localizeHeroSlides,
+  localizeSettings,
+  localizeTreatments,
+  UI_STRINGS,
+  type Language,
+} from './i18n/translations.ts';
 import { Header } from './components/Header.tsx';
 import { Footer } from './components/Footer.tsx';
 import { WhatsAppWidget } from './components/WhatsAppWidget.tsx';
@@ -16,18 +24,46 @@ import { ContactPage } from './pages/ContactPage.tsx';
 import { AdminLoginModal } from './pages/AdminLoginModal.tsx';
 import { AdminPanel } from './pages/AdminPanel.tsx';
 
+const LANG_STORAGE_KEY = 'mavident_lang';
+
+function readInitialLanguage(): Language {
+  try {
+    const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
+    if (saved === 'tr' || saved === 'en' || saved === 'de' || saved === 'ar') {
+      return saved;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return 'tr';
+}
+
 export default function App() {
   const [siteData, setSiteData] = useState<PublicSitePayload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activePage, setActivePage] = useState<PageId>('home');
   const [loginOpen, setLoginOpen] = useState(false);
+  const [lang, setLang] = useState<Language>(readInitialLanguage);
 
-  // Admin session token held strictly in memory (never localStorage/sessionStorage)
+  // Admin/user session token held strictly in memory (never localStorage/sessionStorage)
   const [adminToken, setAdminToken] = useState<string | null>(null);
   const [adminEmail, setAdminEmail] = useState<string>('');
+  const [userRole, setUserRole] = useState<PanelUserRole>('admin');
 
   const [preselectedTreatmentId, setPreselectedTreatmentId] = useState<string | undefined>();
   const [preselectedDoctorId, setPreselectedDoctorId] = useState<string | undefined>();
+
+  const t = UI_STRINGS[lang];
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    try {
+      window.localStorage.setItem(LANG_STORAGE_KEY, lang);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [lang]);
 
   const loadPublicSite = useCallback(async () => {
     try {
@@ -37,13 +73,30 @@ export default function App() {
       setSiteData(data);
       setLoadError(null);
     } catch {
-      setLoadError('Klinik içerikleri yüklenirken bir sorun oluştu. Lütfen sayfayı yenileyin.');
+      setLoadError('error');
     }
   }, []);
 
   useEffect(() => {
     loadPublicSite();
   }, [loadPublicSite]);
+
+  const localizedSettings = useMemo(
+    () => (siteData ? localizeSettings(siteData.settings, lang) : null),
+    [siteData, lang]
+  );
+  const localizedSlides = useMemo(
+    () => (siteData ? localizeHeroSlides(siteData.heroSlides, lang) : []),
+    [siteData, lang]
+  );
+  const localizedDoctors = useMemo(
+    () => (siteData ? localizeDoctors(siteData.doctors, lang) : []),
+    [siteData, lang]
+  );
+  const localizedTreatments = useMemo(
+    () => (siteData ? localizeTreatments(siteData.treatments, lang) : []),
+    [siteData, lang]
+  );
 
   const handleNavigate = (page: PageId) => {
     if (page === 'admin' && !adminToken) {
@@ -75,9 +128,10 @@ export default function App() {
     scrollToAppointment();
   };
 
-  const handleAuthenticated = (token: string, email: string) => {
+  const handleAuthenticated = (token: string, email: string, role: PanelUserRole) => {
     setAdminToken(token);
     setAdminEmail(email);
+    setUserRole(role);
     setActivePage('admin');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -91,28 +145,29 @@ export default function App() {
     }
     setAdminToken(null);
     setAdminEmail('');
+    setUserRole('admin');
     setActivePage('home');
   };
 
   if (loadError) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] px-4 text-center">
-        <p className="font-display text-lg font-bold text-[#0C2340]">{loadError}</p>
+        <p className="font-display text-lg font-bold text-[#0C2340]">{t.common.loadError}</p>
         <button
           type="button"
           onClick={loadPublicSite}
           className="mt-4 h-10 rounded-lg bg-[#0B63B6] px-5 text-sm font-semibold text-white"
         >
-          Tekrar Dene
+          {t.common.retry}
         </button>
       </div>
     );
   }
 
-  if (!siteData) {
+  if (!siteData || !localizedSettings) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]">
-        <p className="text-sm font-medium text-slate-500">Yükleniyor...</p>
+        <p className="text-sm font-medium text-slate-500">{t.common.loading}</p>
       </div>
     );
   }
@@ -120,9 +175,12 @@ export default function App() {
   return (
     <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-[#0F172A]">
       <Header
-        clinicName={siteData.settings.clinicName}
+        clinicName={localizedSettings.clinicName}
         activePage={activePage}
         isAdminAuthenticated={Boolean(adminToken)}
+        lang={lang}
+        t={t}
+        onChangeLang={setLang}
         onNavigate={handleNavigate}
         onOpenLogin={() => setLoginOpen(true)}
       />
@@ -130,10 +188,11 @@ export default function App() {
       <main className="flex-1">
         {activePage === 'home' && (
           <HomePage
-            settings={siteData.settings}
-            heroSlides={siteData.heroSlides}
-            doctors={siteData.doctors}
-            treatments={siteData.treatments}
+            settings={localizedSettings}
+            heroSlides={localizedSlides}
+            doctors={localizedDoctors}
+            treatments={localizedTreatments}
+            t={t}
             onNavigate={handleNavigate}
             onBookTreatment={handleBookTreatment}
             onBookDoctor={handleBookDoctor}
@@ -144,29 +203,36 @@ export default function App() {
 
         {activePage === 'about' && (
           <AboutPage
-            settings={siteData.settings}
-            heroSlides={siteData.heroSlides}
+            settings={localizedSettings}
+            heroSlides={localizedSlides}
+            t={t}
             onNavigate={handleNavigate}
           />
         )}
 
         {activePage === 'doctors' && (
-          <DoctorsPage doctors={siteData.doctors} onBookDoctor={handleBookDoctor} />
+          <DoctorsPage
+            doctors={localizedDoctors}
+            t={t}
+            onBookDoctor={handleBookDoctor}
+          />
         )}
 
         {activePage === 'treatments' && (
           <TreatmentsPage
-            treatments={siteData.treatments}
+            treatments={localizedTreatments}
+            t={t}
             onBookTreatment={handleBookTreatment}
           />
         )}
 
-        {activePage === 'contact' && <ContactPage settings={siteData.settings} />}
+        {activePage === 'contact' && <ContactPage settings={localizedSettings} t={t} />}
 
         {activePage === 'admin' && adminToken && (
           <AdminPanel
             token={adminToken}
             adminEmail={adminEmail}
+            userRole={userRole}
             onLogout={handleLogout}
             onTokenRotated={(newToken) => setAdminToken(newToken)}
             onSiteContentUpdated={loadPublicSite}
@@ -177,17 +243,19 @@ export default function App() {
 
       {activePage !== 'admin' && (
         <>
-          <Footer settings={siteData.settings} onNavigate={handleNavigate} />
+          <Footer settings={localizedSettings} t={t} onNavigate={handleNavigate} />
           <WhatsAppWidget
-            clinicName={siteData.settings.clinicName}
-            whatsappNumber={siteData.settings.whatsappNumber}
-            defaultGreeting={siteData.settings.whatsappGreeting}
+            clinicName={localizedSettings.clinicName}
+            whatsappNumber={localizedSettings.whatsappNumber}
+            defaultGreeting={localizedSettings.whatsappGreeting}
+            t={t}
           />
         </>
       )}
 
       <AdminLoginModal
         open={loginOpen}
+        t={t}
         onClose={() => setLoginOpen(false)}
         onAuthenticated={handleAuthenticated}
       />

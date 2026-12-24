@@ -1,0 +1,239 @@
+{
+  "settings": {
+    "clinicName": "Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği",
+    "tagline": "Modern Ağız ve Diş Sağlığı Kliniği",
+    "phone": "+90 530 646 82 92",
+    "emergencyPhone": "+90 532 555 01 48",
+    "whatsappNumber": "905306468292",
+    "whatsappGreeting": "Merhaba, Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği'nden randevu ve tedavi bilgisi almak istiyorum.",
+    "email": "info@ziyapasadis.com",
+    "address": "Kurtuluş, 64009. Sk. Atakan Apt B Blok Kat:2 Daire:4, 01130 Seyhan/Adana",
+    "city": "",
+    "workingHoursWeekdays": "09:00 – 18:00",
+    "workingHoursSaturday": "09:00 – 12:00",
+    "workingHoursSunday": "Kapalı",
+    "aboutHeadline": "Bilimsel tanı, sakin ortam ve şeffaf tedavi planlaması",
+    "aboutStory": "Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği, dijital görüntüleme ve minimal invaziv diş hekimliği yaklaşımını bir araya getirerek hastalarına konforlu ve öngörülebilir tedaviler sunmak amacıyla kuruldu. Her hasta için ayrıntılı ilk muayene, üç boyutlu tarama ve yazılı tedavi takvimi ile ilerliyoruz.",
+    "mission": "Kanıta dayalı yöntemler, yüksek sterilizasyon disiplini ve açık iletişim ile her yaştan hastanın ağız ve diş sağlığını uzun yıllar korumak.",
+    "vision": "Türkiye’de dijital diş hekimliği standartlarını belirleyen, hasta güvenini ve klinik kaliteyi merkeze alan öncü bir sağlık kurumu olmak.",
+    "sterilizationNote": "Tüm el aletleri her hasta sonrasında Avrupa EN 13060 B-sınıfı otoklav cihazlarında sterilize edilir ve tek kullanımlık koruyucu paketlerde saklanır.",
+    "stats": {
+      "patientsServed": "14.800+",
+      "yearsExperience": "16 Yıl",
+      "specialistsCount": "6 Uzman",
+      "sterilizationRate": "EN 13060 B"
+    },
+    "updatedAt": "2026-12-24T16:58:06.843Z"
+  },
+  "heroSlides": [
+    {
+      "id": "slide-1",
+      "kicker": "Kadıköy · İstanbul",
+      "title": "Sakin, ferah ve modern klinik deneyimi",
+      "subtitle": "Gün ışığı alan bekleme alanlarımız ve kişiye özel randevu akışımızla diş hekimi ziyaretinizi konforlu hale getiriyoruz.",
+      "imageUrl": "/src/assets/images/hero_clinic_lobby_1798131220092.jpg",
+      "ctaLabel": "Online Randevu Al",
+      "order": 1
+    },
+    {
+      "id": "slide-2",
+      "kicker": "İleri Teknoloji",
+      "title": "Dijital planlama ile hassas tedaviler",
+      "subtitle": "Ergonomik tedavi ünitelerimiz ve uluslararası standartlarda sterilizasyon protokollerimizle güvenle hizmet veriyoruz.",
+      "imageUrl": "/src/assets/images/hero_dental_suite_1798131222850.jpg",
+      "ctaLabel": "Uygulamaları İncele",
+      "order": 2
+    },
+    {
+      "id": "slide-3",
+      "kicker": "Estetik Diş Hekimliği",
+      "title": "Yüzünüzle uyumlu, doğal gülüş tasarımı",
+      "subtitle": "Zirkonyum, porselen lamina ve profesyonel beyazlatma uygulamalarında doğallığı ve diş dokusunu koruyoruz.",
+      "imageUrl": "/src/assets/images/hero_smile_portrait_1798131221159.jpg",
+      "ctaLabel": "Hekimlerimizle Tanışın",
+      "order": 3
+    },
+    {
+      "id": "slide-4",
+      "kicker": "3B Tarama & İmplant",
+      "title": "Ölçüsüz dijital tarama ve cerrahi rehber",
+      "subtitle": "Üç boyutlu tomografi destekli implant ve şeffaf plak planlaması sayesinde işlem süresini kısaltıyoruz.",
+      "imageUrl": "/src/assets/images/hero_digital_scan_1798131223470.jpg",
+      "ctaLabel": "Randevu Oluştur",
+      "order": 4
+    }
+  ],
+  "doctors": [
+    {
+      "id": "89b601bc-5ad4-4e09-a4e3-8a97e7fe690f",
+      "name": "Buket Ünal Uğuz",
+      "title": "Diş Hekimi",
+      "specialty": "Diş Hekimi",
+      "experienceYears": 30,
+      "education": "",
+      "bio": "Gazi Üniversitesi mezunu olduğu ve yaklaşık 30 yıllık deneyime sahip,  Beyazlatma, diş taşı temizliği, kompozit dolgu, cerrahi implant, botulinum toksin uygulaması (botoks), çocuk diş sağlığı, köprü ve lamina gibi işlemleri yapmaktadır",
+      "photoUrl": "/api/uploads/13c632e3-70ee-4f42-bc3b-4745b8f394b0.jpg",
+      "order": 4
+    },
+    {
+      "id": "a192fd9f-ca41-4310-a054-c7340a9e0300",
+      "name": "Mustafa Bilgilioğlu",
+      "title": "Diş Hekimi",
+      "specialty": "Diş Hekimi",
+      "experienceYears": 38,
+      "education": "",
+      "bio": "Gazi Üniversitesi Diş Hekimliği Fakültesi'nden 1988 yılında mezun oldu,  implant, kanal tedavisi, estetik dolgular ve diş beyazlatma gibi işlemler yapmaktadır",
+      "photoUrl": "/api/uploads/d7019a09-e785-41f5-8ab4-211c0b04f671.jpg",
+      "order": 5
+    }
+  ],
+  "treatments": [
+    {
+      "id": "tr-1",
+      "title": "Dijital İmplant Tedavisi",
+      "category": "Cerrahi",
+      "duration": "45–60 dk",
+      "shortDescription": "3B tomografi rehberliğinde titanyum veya seramik implant uygulamaları.",
+      "details": "Eksik dişlerin fonksiyon ve estetiğini komşu dişlere zarar vermeden geri kazandırıyoruz. Planlama aşamasında kemik yoğunluğu dijital olarak ölçülür ve işlem kişiye özel rehberlerle uygulanır.",
+      "order": 1
+    },
+    {
+      "id": "tr-2",
+      "title": "Porselen Lamina & Gülüş Tasarımı",
+      "category": "Estetik",
+      "duration": "2–3 Seans",
+      "shortDescription": "Diş minesini minimum düzeyde aşındıran ultra ince yaprak porselenler.",
+      "details": "Yüz oranları, dudak hattı ve doğal diş rengi dijital ortamda analiz edilerek tedavi öncesinde geçici prova ile yeni gülüşünüzü görmeniz sağlanır.",
+      "order": 2
+    },
+    {
+      "id": "tr-3",
+      "title": "Zirkonyum Kaplama",
+      "category": "Estetik",
+      "duration": "5–7 Gün",
+      "shortDescription": "Metal desteksiz, ışık geçirgenliği yüksek ve biyouyumlu restorasyonlar.",
+      "details": "Diş eti uyumu yüksek olan zirkonyum altyapılar, hem ön bölge estetiğinde hem de arka bölge çiğneme direncinde uzun ömürlü çözüm sunar.",
+      "order": 3
+    },
+    {
+      "id": "tr-4",
+      "title": "Şeffaf Plak (Telsiz Ortodonti)",
+      "category": "Ortodonti",
+      "duration": "6–18 Ay",
+      "shortDescription": "Dışarıdan fark edilmeyen, çıkarılabilir plaklarla kademeli diş hizalama.",
+      "details": "Ağız içi 3B tarayıcı ile ölçü alınarak tüm tedavi süreci simüle edilir. Yemek ve diş fırçalama sırasında kolayca çıkarılabilir.",
+      "order": 4
+    },
+    {
+      "id": "tr-5",
+      "title": "Ofis Tipi Diş Beyazlatma",
+      "category": "Estetik",
+      "duration": "45 dk",
+      "shortDescription": "Diş eti bariyerli, kontrollü klinik beyazlatma uygulaması.",
+      "details": "Hassasiyet kontrolü için koruyucu jeller eşliğinde tek seansta birkaç ton daha aydınlık ve doğal bir görünüm elde edilir.",
+      "order": 5
+    },
+    {
+      "id": "tr-6",
+      "title": "Koruyucu Bakım & Kanal Tedavisi",
+      "category": "Koruyucu",
+      "duration": "30–60 dk",
+      "shortDescription": "Diş taşı temizliği, periyodik kontroller ve mikroskop destekli endodonti.",
+      "details": "Doğal dişleri korumayı önceliklendiren yaklaşımımızla altı aylık düzenli bakım ve hassas kanal tedavileri uyguluyoruz.",
+      "order": 6
+    }
+  ],
+  "appointments": [],
+  "contactMessages": [],
+  "auditLogs": [
+    {
+      "id": "3f621c0c-83d7-498c-a943-3088582c0f3b",
+      "action": "HEKIM_SILME",
+      "actor": "mustafa_akcali@yahoo.com",
+      "detail": "Uzm. Dt. Emre Demir",
+      "ip": "176.234.187.186",
+      "createdAt": "2026-12-24T17:59:46.561Z"
+    },
+    {
+      "id": "a106f7b0-95e9-4d5e-a446-5e295021362a",
+      "action": "HEKIM_SILME",
+      "actor": "mustafa_akcali@yahoo.com",
+      "detail": "Uzm. Dt. Zeynep Kaya",
+      "ip": "176.234.187.186",
+      "createdAt": "2026-12-24T17:59:44.908Z"
+    },
+    {
+      "id": "268bbc7b-4d5b-47b2-9b3f-74bf8c4f6ba6",
+      "action": "HEKIM_SILME",
+      "actor": "mustafa_akcali@yahoo.com",
+      "detail": "Uzm. Dt. Kerem Aydın",
+      "ip": "176.234.187.186",
+      "createdAt": "2026-12-24T17:59:43.626Z"
+    },
+    {
+      "id": "bffaceb9-1557-432e-8955-4597038496c7",
+      "action": "BASARILI_GIRIS",
+      "actor": "mustafa_akcali@yahoo.com",
+      "detail": "Yönetim paneline giriş yapıldı.",
+      "ip": "176.234.187.186",
+      "createdAt": "2026-12-24T17:59:37.629Z"
+    },
+    {
+      "id": "78bfc32f-1a10-42b7-85aa-e8bd9e216808",
+      "action": "HEKIM_EKLEME",
+      "actor": "mustafa_akcali@yahoo.com",
+      "detail": "Mustafa Bilgilioğlu",
+      "ip": "176.234.187.186",
+      "createdAt": "2026-12-24T17:50:25.697Z"
+    },
+    {
+      "id": "4ec0de39-0c2a-4d4d-97b4-f810fd05ff6f",
+      "action": "GORSEL_YUKLEME",
+      "actor": "mustafa_akcali@yahoo.com",
+      "detail": "d7019a09-e785-41f5-8ab4-211c0b04f671.jpg",
+      "ip": "176.234.187.186",
+      "createdAt": "2026-12-24T17:50:24.302Z"
+    },
+    {
+      "id": "00996ec1-083a-44d1-b51b-502fa91e3e2c",
+      "action": "HEKIM_EKLEME",
+      "actor": "mustafa_akcali@yahoo.com",
+      "detail": "Buket Ünal Uğuz",
+      "ip": "176.234.187.186",
+      "createdAt": "2026-12-24T17:47:36.389Z"
+    },
+    {
+      "id": "a45c2bb4-a03e-496a-8e6d-81a271dcf346",
+      "action": "GORSEL_YUKLEME",
+      "actor": "mustafa_akcali@yahoo.com",
+      "detail": "13c632e3-70ee-4f42-bc3b-4745b8f394b0.jpg",
+      "ip": "176.234.187.186",
+      "createdAt": "2026-12-24T17:47:20.353Z"
+    },
+    {
+      "id": "5b053aef-72de-4622-bc3b-5392482fba88",
+      "action": "BASARILI_GIRIS",
+      "actor": "mustafa_akcali@yahoo.com",
+      "detail": "Yönetim paneline giriş yapıldı.",
+      "ip": "176.234.187.186",
+      "createdAt": "2026-12-24T17:45:25.781Z"
+    },
+    {
+      "id": "f11cd6c3-1c3e-4691-8dde-f5682d0373bf",
+      "action": "BASARILI_GIRIS",
+      "actor": "mustafa_akcali@yahoo.com",
+      "detail": "Yönetim paneline giriş yapıldı.",
+      "ip": "176.234.187.186",
+      "createdAt": "2026-12-24T17:06:59.022Z"
+    },
+    {
+      "id": "3366b067-5e81-46d1-b2fc-ca40c8e7b5d5",
+      "action": "BASARILI_GIRIS",
+      "actor": "mustafa_akcali@yahoo.com",
+      "detail": "Yönetim paneline giriş yapıldı.",
+      "ip": "176.234.187.186",
+      "createdAt": "2026-12-24T17:03:25.529Z"
+    }
+  ],
+  "adminUser": null
+}

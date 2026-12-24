@@ -105,10 +105,34 @@ export interface PublicSitePayload {
   treatments: Treatment[];
 }
 
+export type PanelUserRole = 'admin' | 'user';
+
 export interface AdminUserRecord {
   email: string;
   passwordSalt: string;
   passwordHash: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PanelUserRecord {
+  id: string;
+  name: string;
+  email: string;
+  role: PanelUserRole;
+  passwordSalt: string;
+  passwordHash: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PanelUserSummary {
+  id: string;
+  name: string;
+  email: string;
+  role: PanelUserRole;
+  isPrimary?: boolean;
+  isEnvManaged?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -122,6 +146,7 @@ export interface ClinicDatabase {
   contactMessages: ContactMessage[];
   auditLogs: AuditLogEntry[];
   adminUser: AdminUserRecord | null;
+  users?: PanelUserRecord[];
 }
 
 export interface AspNetFileSummary {

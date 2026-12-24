@@ -11,21 +11,22 @@ function createInitialDatabase(): ClinicDatabase {
   const now = new Date().toISOString();
   return {
     settings: {
-      clinicName: 'Mavi Dent',
+      clinicName: 'Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği',
       tagline: 'Modern Ağız ve Diş Sağlığı Kliniği',
-      phone: '+90 212 555 01 48',
+      phone: '+90 530 646 82 92',
       emergencyPhone: '+90 532 555 01 48',
-      whatsappNumber: '905325550148',
-      whatsappGreeting: 'Merhaba, Mavi Dent kliniğinden randevu ve tedavi bilgisi almak istiyorum.',
-      email: 'iletisim@mavidentklinik.com',
-      address: 'Bağdat Caddesi No: 214, Kat: 3, Kadıköy',
-      city: 'İstanbul',
-      workingHoursWeekdays: '09:00 – 19:30',
-      workingHoursSaturday: '09:30 – 17:00',
+      whatsappNumber: '905306468292',
+      whatsappGreeting:
+        "Merhaba, Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği'nden randevu ve tedavi bilgisi almak istiyorum.",
+      email: 'info@ziyapasadis.com',
+      address: 'Kurtuluş, 64009. Sk. Atakan Apt B Blok Kat:2 Daire:4, 01130 Seyhan/Adana',
+      city: '',
+      workingHoursWeekdays: '09:00 – 18:00',
+      workingHoursSaturday: '09:00 – 12:00',
       workingHoursSunday: 'Kapalı',
       aboutHeadline: 'Bilimsel tanı, sakin ortam ve şeffaf tedavi planlaması',
       aboutStory:
-        'Mavi Dent, dijital görüntüleme ve minimal invaziv diş hekimliği yaklaşımını bir araya getirerek hastalarına konforlu ve öngörülebilir tedaviler sunmak amacıyla kuruldu. Her hasta için ayrıntılı ilk muayene, üç boyutlu tarama ve yazılı tedavi takvimi ile ilerliyoruz.',
+        'Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği, dijital görüntüleme ve minimal invaziv diş hekimliği yaklaşımını bir araya getirerek hastalarına konforlu ve öngörülebilir tedaviler sunmak amacıyla kuruldu. Her hasta için ayrıntılı ilk muayene, üç boyutlu tarama ve yazılı tedavi takvimi ile ilerliyoruz.',
       mission:
         'Kanıta dayalı yöntemler, yüksek sterilizasyon disiplini ve açık iletişim ile her yaştan hastanın ağız ve diş sağlığını uzun yıllar korumak.',
       vision:
@@ -183,6 +184,7 @@ function createInitialDatabase(): ClinicDatabase {
     contactMessages: [],
     auditLogs: [],
     adminUser: null,
+    users: [],
   };
 }
 
@@ -208,6 +210,9 @@ export function loadDatabase(): ClinicDatabase {
   try {
     const raw = fs.readFileSync(DB_PATH, 'utf8');
     const parsed = JSON.parse(raw) as ClinicDatabase;
+    if (!Array.isArray(parsed.users)) {
+      parsed.users = [];
+    }
     cachedDb = parsed;
     return parsed;
   } catch {

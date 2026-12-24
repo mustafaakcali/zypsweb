@@ -21,6 +21,18 @@
     font-family: var(--font-sans);
   }
 
+  html[lang="ar"] {
+    font-family: "Noto Sans Arabic", var(--font-sans);
+  }
+
+  html[lang="ar"] h1,
+  html[lang="ar"] h2,
+  html[lang="ar"] h3,
+  html[lang="ar"] h4,
+  html[lang="ar"] .font-display {
+    font-family: "Noto Sans Arabic", var(--font-display);
+  }
+
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
   }

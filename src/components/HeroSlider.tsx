@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { HeroSlide } from '../types/clinic.ts';
+import type { UIStrings } from '../i18n/translations.ts';
 import { ClinicImage } from './ClinicImage.tsx';
 
 interface HeroSliderProps {
   slides: HeroSlide[];
+  t: UIStrings;
   onPrimaryAction: (slideIndex: number) => void;
 }
 
-export function HeroSlider({ slides, onPrimaryAction }: HeroSliderProps) {
+export function HeroSlider({ slides, t, onPrimaryAction }: HeroSliderProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
 
@@ -40,7 +42,7 @@ export function HeroSlider({ slides, onPrimaryAction }: HeroSliderProps) {
 
   return (
     <section
-      aria-label="Klinik vitrin görselleri"
+      aria-label={t.hero.sectionLabel}
       className="relative h-[500px] w-full overflow-hidden bg-[#0C2340] sm:h-[560px] lg:h-[620px]"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
@@ -63,16 +65,14 @@ export function HeroSlider({ slides, onPrimaryAction }: HeroSliderProps) {
                 isActive ? 'scale-[1.04]' : 'scale-100'
               }`}
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#08182B]/85 via-[#08182B]/55 to-[#08182B]/15" />
+            <div className="absolute inset-0 ltr:bg-gradient-to-r rtl:bg-gradient-to-l from-[#08182B]/85 via-[#08182B]/55 to-[#08182B]/15" />
 
             <div className="absolute inset-0 mx-auto flex max-w-6xl items-center px-4 sm:px-6 lg:px-8">
               <div className="max-w-xl text-white">
                 {slide.kicker && (
-                  <p className="mb-3 text-sm font-medium text-[#BFDBFE]">
-                    {slide.kicker}
-                  </p>
+                  <p className="mb-3 text-sm font-medium text-[#BFDBFE]">{slide.kicker}</p>
                 )}
-                <h1 className="font-display text-balance text-[clamp(2rem,4.2vw,3.5rem)] leading-[1.1] font-bold tracking-tight text-white">
+                <h1 className="font-display text-balance text-[clamp(2rem,4.2vw,3.5rem)] leading-[1.15] font-bold tracking-tight text-white">
                   {slide.title}
                 </h1>
                 <p className="mt-4 max-w-lg text-base leading-relaxed text-slate-200 sm:text-[17px]">
@@ -84,7 +84,7 @@ export function HeroSlider({ slides, onPrimaryAction }: HeroSliderProps) {
                     onClick={() => onPrimaryAction(idx)}
                     className="h-12 whitespace-nowrap rounded-lg bg-[#0B63B6] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#1B7AD1]"
                   >
-                    {slide.ctaLabel || 'Online Randevu Al'}
+                    {slide.ctaLabel}
                   </button>
                 </div>
               </div>
@@ -99,7 +99,7 @@ export function HeroSlider({ slides, onPrimaryAction }: HeroSliderProps) {
           <button
             type="button"
             onClick={goPrev}
-            aria-label="Önceki fotoğraf"
+            aria-label={t.hero.prevSlide}
             className="absolute top-1/2 left-4 z-20 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-[#08182B]/40 text-white backdrop-blur-sm transition-colors hover:bg-[#08182B]/70 sm:flex"
           >
             <ChevronLeft className="h-5 w-5" />
@@ -107,7 +107,7 @@ export function HeroSlider({ slides, onPrimaryAction }: HeroSliderProps) {
           <button
             type="button"
             onClick={goNext}
-            aria-label="Sonraki fotoğraf"
+            aria-label={t.hero.nextSlide}
             className="absolute top-1/2 right-4 z-20 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-[#08182B]/40 text-white backdrop-blur-sm transition-colors hover:bg-[#08182B]/70 sm:flex"
           >
             <ChevronRight className="h-5 w-5" />
@@ -115,7 +115,7 @@ export function HeroSlider({ slides, onPrimaryAction }: HeroSliderProps) {
 
           {/* Bottom thin progress selectors for the 4 rotating photos */}
           <div className="absolute right-0 bottom-6 left-0 z-20 mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center gap-2.5" role="tablist" aria-label="Slayt seçimi">
+            <div className="flex items-center gap-2.5" role="tablist" aria-label={t.hero.slideTabLabel}>
               {slides.map((slide, idx) => {
                 const isActive = idx === activeIndex;
                 return (
@@ -124,7 +124,7 @@ export function HeroSlider({ slides, onPrimaryAction }: HeroSliderProps) {
                     type="button"
                     role="tab"
                     aria-selected={isActive}
-                    aria-label={`${idx + 1}. fotoğraf: ${slide.title}`}
+                    aria-label={`${idx + 1}. ${t.hero.photoLabel}: ${slide.title}`}
                     onClick={() => setActiveIndex(idx)}
                     className="group py-2"
                   >
@@ -137,9 +137,6 @@ export function HeroSlider({ slides, onPrimaryAction }: HeroSliderProps) {
                 );
               })}
             </div>
-            <span className="font-mono text-xs tabular-nums text-white/80">
-              {String(activeIndex + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
-            </span>
           </div>
         </>
       )}

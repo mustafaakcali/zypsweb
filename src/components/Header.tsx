@@ -1,31 +1,53 @@
-import { useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, Globe, Menu, X } from 'lucide-react';
 import type { PageId } from '../types/clinic.ts';
+import { LANGUAGE_OPTIONS, type Language, type UIStrings } from '../i18n/translations.ts';
 
 interface HeaderProps {
   clinicName: string;
   activePage: PageId;
   isAdminAuthenticated: boolean;
+  lang: Language;
+  t: UIStrings;
+  onChangeLang: (lang: Language) => void;
   onNavigate: (page: PageId) => void;
   onOpenLogin: () => void;
 }
-
-const NAV_ITEMS: { id: PageId; label: string }[] = [
-  { id: 'home', label: 'Ana Sayfa' },
-  { id: 'about', label: 'Kurumsal' },
-  { id: 'doctors', label: 'Hekimlerimiz' },
-  { id: 'treatments', label: 'Uygulamalar' },
-  { id: 'contact', label: 'İletişim' },
-];
 
 export function Header({
   clinicName,
   activePage,
   isAdminAuthenticated,
+  lang,
+  t,
+  onChangeLang,
   onNavigate,
   onOpenLogin,
 }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const langRef = useRef<HTMLDivElement>(null);
+
+  const navItems: { id: PageId; label: string }[] = [
+    { id: 'home', label: t.nav.home },
+    { id: 'about', label: t.nav.about },
+    { id: 'doctors', label: t.nav.doctors },
+    { id: 'treatments', label: t.nav.treatments },
+    { id: 'contact', label: t.nav.contact },
+  ];
+
+  const currentLangOption =
+    LANGUAGE_OPTIONS.find((item) => item.code === lang) ?? LANGUAGE_OPTIONS[0];
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (langRef.current && !langRef.current.contains(e.target as Node)) {
+        setLangMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
 
   const handleNav = (page: PageId) => {
     setMobileOpen(false);
@@ -34,19 +56,25 @@ export function Header({
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur-md">
-      <div className="mx-auto flex h-18 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
-        {/* Zone 1: Single-line Brand Wordmark */}
+      <div className="mx-auto flex h-28 max-w-7xl items-center justify-between gap-6 px-4 sm:h-32 sm:px-6 lg:h-36 lg:px-8">
+        {/* Zone 1: Clinic Logo (Transparent PNG) */}
         <button
           type="button"
           onClick={() => handleNav('home')}
-          className="font-display shrink-0 whitespace-nowrap text-xl font-bold tracking-tight text-[#0C2340] transition-colors hover:text-[#0B63B6]"
+          aria-label="Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği"
+          className="flex shrink-0 items-center bg-transparent py-1 transition-opacity hover:opacity-85"
         >
-          {clinicName}
+          <img
+            src="/assets/aistudio/ziyapasa_logo_transparent.png"
+            alt={clinicName || 'Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği'}
+            className="h-24 w-auto object-contain sm:h-28 lg:h-[124px]"
+            referrerPolicy="no-referrer"
+          />
         </button>
 
         {/* Zone 2: 5 concise single-line navigation links */}
-        <nav aria-label="Ana menü" className="hidden items-center gap-7 md:flex">
-          {NAV_ITEMS.map((item) => {
+        <nav aria-label={t.nav.mainMenuLabel} className="hidden items-center gap-6 lg:flex xl:gap-7">
+          {navItems.map((item) => {
             const isActive = activePage === item.id;
             return (
               <button
@@ -65,8 +93,56 @@ export function Header({
           })}
         </nav>
 
-        {/* Zone 3: Single primary action (top-right Giriş button) */}
-        <div className="flex shrink-0 items-center gap-3">
+        {/* Zone 3: Language selector + Login button */}
+        <div className="flex shrink-0 items-center gap-2.5">
+          <div ref={langRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setLangMenuOpen((prev) => !prev)}
+              aria-label={t.nav.languageLabel}
+              aria-expanded={langMenuOpen}
+              aria-haspopup="listbox"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:text-[#0C2340]"
+            >
+              <Globe className="h-3.5 w-3.5 text-[#0B63B6]" />
+              <span>{currentLangOption.shortLabel}</span>
+              <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+            </button>
+
+            {langMenuOpen && (
+              <ul
+                role="listbox"
+                aria-label={t.nav.languageLabel}
+                className="absolute end-0 z-50 mt-2 w-36 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg"
+              >
+                {LANGUAGE_OPTIONS.map((opt) => {
+                  const selected = opt.code === lang;
+                  return (
+                    <li key={opt.code} role="option" aria-selected={selected}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onChangeLang(opt.code);
+                          setLangMenuOpen(false);
+                        }}
+                        className={`flex w-full items-center justify-between px-3.5 py-2 text-start text-xs font-medium transition-colors ${
+                          selected
+                            ? 'bg-[#E6F1FB] font-semibold text-[#0B63B6]'
+                            : 'text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span>{opt.label}</span>
+                        <span className="font-mono text-[11px] text-slate-400">
+                          {opt.shortLabel}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
           <button
             type="button"
             onClick={() => {
@@ -77,16 +153,16 @@ export function Header({
                 onOpenLogin();
               }
             }}
-            className="shrink-0 whitespace-nowrap rounded-lg bg-[#0B63B6] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#094F94]"
+            className="h-10 shrink-0 whitespace-nowrap rounded-lg bg-[#0B63B6] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#094F94]"
           >
-            {isAdminAuthenticated ? 'Yönetim Paneli' : 'Giriş'}
+            {isAdminAuthenticated ? t.nav.adminPanel : t.nav.login}
           </button>
 
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 md:hidden"
-            aria-label={mobileOpen ? 'Menüyü kapat' : 'Menüyü aç'}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 lg:hidden"
+            aria-label={mobileOpen ? t.nav.closeMenu : t.nav.openMenu}
             aria-expanded={mobileOpen}
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -97,18 +173,18 @@ export function Header({
       {/* Mobile navigation drawer */}
       {mobileOpen && (
         <nav
-          aria-label="Mobil menü"
-          className="border-t border-slate-200 bg-white px-4 py-3 md:hidden"
+          aria-label={t.nav.mainMenuLabel}
+          className="border-t border-slate-200 bg-white px-4 py-3 lg:hidden"
         >
           <div className="flex flex-col gap-1">
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const isActive = activePage === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => handleNav(item.id)}
-                  className={`flex h-11 items-center rounded-lg px-3 text-left text-sm font-medium transition-colors ${
+                  className={`flex h-11 items-center rounded-lg px-3 text-start text-sm font-medium transition-colors ${
                     isActive
                       ? 'bg-[#E6F1FB] text-[#0B63B6]'
                       : 'text-slate-700 hover:bg-slate-50'
