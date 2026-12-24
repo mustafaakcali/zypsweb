@@ -1,0 +1,6 @@
+{
+  "name": "Mavi Dent Ağız ve Diş Sağlığı Kliniği",
+  "description": "Güvenli yönetici paneli, online randevu, WhatsApp desteği ve Windows/Plesk/IIS uyumlu ASP.NET Framework 4.8.0 dağıtım paketi içeren modern mavi diş hekimi web sitesi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

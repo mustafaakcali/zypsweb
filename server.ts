@@ -1,0 +1,798 @@
+import 'dotenv/config';
+import crypto from 'crypto';
+import express, { type Request, type Response, type NextFunction } from 'express';
+import fs from 'fs';
+import path from 'path';
+import { createServer as createViteServer } from 'vite';
+import {
+  checkRateLimit,
+  clearFailedLogins,
+  createSession,
+  detectImageExtensionByMagicBytes,
+  generateReferenceCode,
+  getClientIp,
+  getLockoutRemainingSeconds,
+  hashPassword,
+  isValidDateYmd,
+  isValidEmail,
+  isValidPhone,
+  recordFailedLogin,
+  resolveSafeChildPath,
+  revokeAllSessions,
+  revokeSessionToken,
+  safeEqualString,
+  sanitizePhoneDigits,
+  sanitizeSafeImageUrl,
+  sanitizeText,
+  validatePasswordStrength,
+  verifyPassword,
+  verifySessionToken,
+} from './server/security.ts';
+import { appendAuditLog, loadDatabase, saveDatabase, UPLOADS_DIR } from './server/store.ts';
+import { buildAspNetZipBuffer, getAspNetFileContent, listAspNetFiles } from './server/aspnetPackage.ts';
+import type { AppointmentStatus, Doctor, HeroSlide, Treatment } from './src/types/clinic.ts';
+
+const PORT = 3000;
+const ALLOWED_TREATMENT_CATEGORIES = new Set<Treatment['category']>([
+  'Estetik',
+  'Cerrahi',
+  'Ortodonti',
+  'Koruyucu',
+]);
+const ALLOWED_APPOINTMENT_STATUSES = new Set<AppointmentStatus>([
+  'Beklemede',
+  'Onaylandı',
+  'Tamamlandı',
+  'İptal',
+]);
+const ALLOWED_TIME_SLOTS = new Set([
+  '09:00',
+  '09:30',
+  '10:00',
+  '10:30',
+  '11:00',
+  '11:30',
+  '13:30',
+  '14:00',
+  '14:30',
+  '15:00',
+  '15:30',
+  '16:00',
+  '16:30',
+  '17:00',
+  '17:30',
+  '18:00',
+]);
+
+function getEnvAdminCredentials(): { email: string; password: string } | null {
+  const email = (process.env.ADMIN_EMAIL ?? '').trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD ?? '';
+  if (email && password) {
+    return { email, password };
+  }
+  return null;
+}
+
+function extractBearerToken(req: Request): string | undefined {
+  const header = req.headers.authorization;
+  if (!header || typeof header !== 'string') return undefined;
+  const parts = header.split(' ');
+  if (parts.length !== 2 || parts[0].toLowerCase() !== 'bearer') return undefined;
+  return parts[1].trim();
+}
+
+interface AuthedRequest extends Request {
+  adminEmail?: string;
+  rawToken?: string;
+}
+
+function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction): void {
+  const token = extractBearerToken(req);
+  const session = verifySessionToken(token);
+  if (!session) {
+    res.status(401).json({ error: 'Oturum geçersiz veya süresi doldu. Lütfen tekrar giriş yapın.' });
+    return;
+  }
+  req.adminEmail = session.email;
+  req.rawToken = token;
+  next();
+}
+
+async function startServer(): Promise<void> {
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+
+  // Security headers (preserving iframe embedding for preview environment)
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+    next();
+  });
+
+  app.use(express.json({ limit: '3mb' }));
+
+  // Serve validated uploaded images safely
+  app.get('/api/uploads/:filename', (req, res) => {
+    const filename = req.params.filename;
+    if (!/^[a-f0-9-]{36}\.(jpg|png|webp)$/.test(filename)) {
+      res.status(404).end();
+      return;
+    }
+    const resolved = resolveSafeChildPath(UPLOADS_DIR, filename);
+    if (!resolved || !fs.existsSync(resolved)) {
+      res.status(404).end();
+      return;
+    }
+    const ext = path.extname(filename).slice(1);
+    const mime = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
+    res.setHeader('Content-Type', mime);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    fs.createReadStream(resolved).pipe(res);
+  });
+
+  // Public site content endpoint
+  app.get('/api/public/site', (_req, res) => {
+    const db = loadDatabase();
+    res.json({
+      settings: db.settings,
+      heroSlides: [...db.heroSlides].sort((a, b) => a.order - b.order),
+      doctors: [...db.doctors].sort((a, b) => a.order - b.order),
+      treatments: [...db.treatments].sort((a, b) => a.order - b.order),
+    });
+  });
+
+  // Public appointment slots availability for a doctor+date
+  app.get('/api/public/availability', (req, res) => {
+    const doctorId = sanitizeText(req.query.doctorId, 60);
+    const date = sanitizeText(req.query.date, 20);
+    if (!doctorId || !isValidDateYmd(date)) {
+      res.json({ bookedSlots: [] });
+      return;
+    }
+    const db = loadDatabase();
+    const bookedSlots = db.appointments
+      .filter((a) => a.doctorId === doctorId && a.preferredDate === date && a.status !== 'İptal')
+      .map((a) => a.preferredTime);
+    res.json({ bookedSlots });
+  });
+
+  // Public online appointment booking
+  app.post('/api/public/appointments', (req, res) => {
+    const ip = getClientIp(req.headers, req.socket.remoteAddress);
+    if (!checkRateLimit(`appt:${ip}`, 10, 10 * 60 * 1000)) {
+      res.status(429).json({ error: 'Çok fazla randevu isteği gönderildi. Lütfen biraz sonra tekrar deneyin.' });
+      return;
+    }
+
+    const patientName = sanitizeText(req.body?.patientName, 120);
+    const phone = sanitizeText(req.body?.phone, 30);
+    const email = sanitizeText(req.body?.email, 160).toLowerCase();
+    const treatmentId = sanitizeText(req.body?.treatmentId, 60);
+    const doctorId = sanitizeText(req.body?.doctorId, 60);
+    const preferredDate = sanitizeText(req.body?.preferredDate, 20);
+    const preferredTime = sanitizeText(req.body?.preferredTime, 10);
+    const notes = sanitizeText(req.body?.notes, 600);
+
+    if (patientName.length < 3) {
+      res.status(400).json({ error: 'Lütfen ad ve soyadınızı girin.' });
+      return;
+    }
+    if (!isValidPhone(phone)) {
+      res.status(400).json({ error: 'Lütfen geçerli bir telefon numarası girin.' });
+      return;
+    }
+    if (email && !isValidEmail(email)) {
+      res.status(400).json({ error: 'Lütfen geçerli bir e-posta adresi girin.' });
+      return;
+    }
+    if (!isValidDateYmd(preferredDate)) {
+      res.status(400).json({ error: 'Lütfen bugünden başlayan geçerli bir randevu tarihi seçin.' });
+      return;
+    }
+    if (!ALLOWED_TIME_SLOTS.has(preferredTime)) {
+      res.status(400).json({ error: 'Lütfen geçerli bir saat dilimi seçin.' });
+      return;
+    }
+
+    const db = loadDatabase();
+    const treatment = db.treatments.find((t) => t.id === treatmentId);
+    const doctor = db.doctors.find((d) => d.id === doctorId);
+    if (!treatment || !doctor) {
+      res.status(400).json({ error: 'Seçilen uygulama veya hekim bulunamadı.' });
+      return;
+    }
+
+    const slotTaken = db.appointments.some(
+      (a) =>
+        a.doctorId === doctor.id &&
+        a.preferredDate === preferredDate &&
+        a.preferredTime === preferredTime &&
+        a.status !== 'İptal'
+    );
+    if (slotTaken) {
+      res.status(409).json({
+        error: 'Seçilen hekim için bu tarih ve saat doludur. Lütfen başka bir saat seçin.',
+      });
+      return;
+    }
+
+    const appointment = {
+      id: crypto.randomUUID(),
+      referenceCode: generateReferenceCode(),
+      patientName,
+      phone,
+      email,
+      treatmentId: treatment.id,
+      treatmentTitle: treatment.title,
+      doctorId: doctor.id,
+      doctorName: doctor.name,
+      preferredDate,
+      preferredTime,
+      notes,
+      status: 'Beklemede' as AppointmentStatus,
+      createdAt: new Date().toISOString(),
+    };
+
+    db.appointments.unshift(appointment);
+    appendAuditLog(
+      db,
+      'YENI_RANDEVU',
+      patientName,
+      `${appointment.referenceCode} - ${doctor.name} (${preferredDate} ${preferredTime})`,
+      ip
+    );
+    saveDatabase(db);
+
+    res.status(201).json({
+      referenceCode: appointment.referenceCode,
+      message: 'Randevu talebiniz başarıyla alındı.',
+      appointment,
+    });
+  });
+
+  // Public contact message submission
+  app.post('/api/public/contact', (req, res) => {
+    const ip = getClientIp(req.headers, req.socket.remoteAddress);
+    if (!checkRateLimit(`contact:${ip}`, 8, 10 * 60 * 1000)) {
+      res.status(429).json({ error: 'Çok fazla mesaj gönderildi. Lütfen biraz sonra tekrar deneyin.' });
+      return;
+    }
+
+    const name = sanitizeText(req.body?.name, 120);
+    const email = sanitizeText(req.body?.email, 160).toLowerCase();
+    const phone = sanitizeText(req.body?.phone, 30);
+    const subject = sanitizeText(req.body?.subject, 160);
+    const message = sanitizeText(req.body?.message, 1500);
+
+    if (name.length < 2 || !isValidEmail(email) || message.length < 10) {
+      res.status(400).json({ error: 'Lütfen ad, geçerli e-posta ve en az 10 karakterlik mesaj girin.' });
+      return;
+    }
+
+    const db = loadDatabase();
+    db.contactMessages.unshift({
+      id: crypto.randomUUID(),
+      name,
+      email,
+      phone,
+      subject: subject || 'Genel Bilgi',
+      message,
+      isRead: false,
+      createdAt: new Date().toISOString(),
+    });
+    appendAuditLog(db, 'ILETISIM_MESAJI', email, subject || 'Genel Bilgi', ip);
+    saveDatabase(db);
+
+    res.status(201).json({ message: 'Mesajınız kliniğimize ulaştı. En kısa sürede dönüş yapılacaktır.' });
+  });
+
+  // Auth status (checks whether first-run setup is needed)
+  app.get('/api/auth/status', (_req, res) => {
+    const envAdmin = getEnvAdminCredentials();
+    const db = loadDatabase();
+    const configured = Boolean(envAdmin || db.adminUser);
+    res.json({
+      requiresSetup: !configured,
+      usingEnvOverride: Boolean(envAdmin),
+    });
+  });
+
+  // First-run admin setup claim (atomically locks once claimed or when env override is set)
+  app.post('/api/auth/setup', (req, res) => {
+    const ip = getClientIp(req.headers, req.socket.remoteAddress);
+    if (!checkRateLimit(`setup:${ip}`, 8, 15 * 60 * 1000)) {
+      res.status(429).json({ error: 'Çok fazla deneme yapıldı. Lütfen bekleyin.' });
+      return;
+    }
+
+    const envAdmin = getEnvAdminCredentials();
+    const db = loadDatabase();
+    if (envAdmin || db.adminUser) {
+      res.status(409).json({ error: 'Yönetici hesabı zaten oluşturulmuş.' });
+      return;
+    }
+
+    const email = sanitizeText(req.body?.email, 160).toLowerCase();
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+
+    if (!isValidEmail(email)) {
+      res.status(400).json({ error: 'Lütfen geçerli bir yönetici e-posta adresi girin.' });
+      return;
+    }
+    const strengthError = validatePasswordStrength(password);
+    if (strengthError) {
+      res.status(400).json({ error: strengthError });
+      return;
+    }
+
+    const { salt, hash } = hashPassword(password);
+    const now = new Date().toISOString();
+    db.adminUser = {
+      email,
+      passwordSalt: salt,
+      passwordHash: hash,
+      createdAt: now,
+      updatedAt: now,
+    };
+    appendAuditLog(db, 'ILK_KURULUM', email, 'İlk yönetici hesabı oluşturuldu ve kurulum kilitlendi.', ip);
+    saveDatabase(db);
+
+    const token = createSession(email);
+    res.status(201).json({
+      token,
+      email,
+      message: 'Yönetici hesabınız güvenli şekilde oluşturuldu.',
+    });
+  });
+
+  // Admin login
+  app.post('/api/auth/login', (req, res) => {
+    const ip = getClientIp(req.headers, req.socket.remoteAddress);
+    if (!checkRateLimit(`login:${ip}`, 20, 15 * 60 * 1000)) {
+      res.status(429).json({ error: 'Çok fazla giriş denemesi. Lütfen 15 dakika sonra tekrar deneyin.' });
+      return;
+    }
+
+    const email = sanitizeText(req.body?.email, 160).toLowerCase();
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const throttleKey = `${ip}|${email}`;
+
+    const lockedSec = getLockoutRemainingSeconds(throttleKey);
+    if (lockedSec > 0) {
+      res.status(429).json({
+        error: `Çok fazla hatalı deneme nedeniyle giriş ${Math.ceil(lockedSec / 60)} dakika kilitlendi.`,
+      });
+      return;
+    }
+
+    const db = loadDatabase();
+    const envAdmin = getEnvAdminCredentials();
+    let valid = false;
+
+    if (envAdmin) {
+      valid =
+        safeEqualString(email, envAdmin.email) && safeEqualString(password, envAdmin.password);
+    } else if (db.adminUser) {
+      valid =
+        safeEqualString(email, db.adminUser.email.toLowerCase()) &&
+        verifyPassword(password, db.adminUser.passwordSalt, db.adminUser.passwordHash);
+    } else {
+      res.status(409).json({
+        error: 'Henüz yönetici hesabı kurulmamış. Lütfen ilk kurulum ekranını kullanın.',
+        requiresSetup: true,
+      });
+      return;
+    }
+
+    if (!valid) {
+      const result = recordFailedLogin(throttleKey);
+      appendAuditLog(db, 'BASARISIZ_GIRIS', email || 'bilinmiyor', 'Hatalı yönetici kimlik bilgileri.', ip);
+      saveDatabase(db);
+      res.status(401).json({
+        error: result.locked
+          ? '5 hatalı deneme nedeniyle giriş 15 dakika süreyle kilitlendi.'
+          : 'E-posta veya şifre hatalı.',
+      });
+      return;
+    }
+
+    clearFailedLogins(throttleKey);
+    const token = createSession(email);
+    appendAuditLog(db, 'BASARILI_GIRIS', email, 'Yönetim paneline giriş yapıldı.', ip);
+    saveDatabase(db);
+
+    res.json({ token, email });
+  });
+
+  app.get('/api/auth/me', requireAdmin, (req: AuthedRequest, res) => {
+    res.json({ email: req.adminEmail });
+  });
+
+  app.post('/api/auth/logout', (req, res) => {
+    const token = extractBearerToken(req);
+    const session = verifySessionToken(token);
+    revokeSessionToken(token);
+    if (session) {
+      const db = loadDatabase();
+      appendAuditLog(
+        db,
+        'CIKIS',
+        session.email,
+        'Yönetici oturumu sonlandırıldı.',
+        getClientIp(req.headers, req.socket.remoteAddress)
+      );
+      saveDatabase(db);
+    }
+    res.json({ ok: true });
+  });
+
+  // Protected Admin routes
+  app.get('/api/admin/dashboard', requireAdmin, (_req: AuthedRequest, res) => {
+    const db = loadDatabase();
+    res.json({
+      settings: db.settings,
+      heroSlides: [...db.heroSlides].sort((a, b) => a.order - b.order),
+      doctors: [...db.doctors].sort((a, b) => a.order - b.order),
+      treatments: [...db.treatments].sort((a, b) => a.order - b.order),
+      appointments: db.appointments,
+      contactMessages: db.contactMessages,
+      auditLogs: db.auditLogs.slice(0, 60),
+      adminEmail: db.adminUser?.email ?? getEnvAdminCredentials()?.email ?? '',
+      usingEnvOverride: Boolean(getEnvAdminCredentials()),
+    });
+  });
+
+  app.put('/api/admin/settings', requireAdmin, (req: AuthedRequest, res) => {
+    const db = loadDatabase();
+    const body = req.body ?? {};
+    db.settings = {
+      ...db.settings,
+      clinicName: sanitizeText(body.clinicName, 120) || db.settings.clinicName,
+      tagline: sanitizeText(body.tagline, 180) || db.settings.tagline,
+      phone: sanitizeText(body.phone, 40) || db.settings.phone,
+      emergencyPhone: sanitizeText(body.emergencyPhone, 40) || db.settings.emergencyPhone,
+      whatsappNumber: sanitizePhoneDigits(body.whatsappNumber ?? db.settings.whatsappNumber) || db.settings.whatsappNumber,
+      whatsappGreeting: sanitizeText(body.whatsappGreeting, 300) || db.settings.whatsappGreeting,
+      email: isValidEmail(sanitizeText(body.email, 160))
+        ? sanitizeText(body.email, 160).toLowerCase()
+        : db.settings.email,
+      address: sanitizeText(body.address, 260) || db.settings.address,
+      city: sanitizeText(body.city, 80) || db.settings.city,
+      workingHoursWeekdays: sanitizeText(body.workingHoursWeekdays, 80) || db.settings.workingHoursWeekdays,
+      workingHoursSaturday: sanitizeText(body.workingHoursSaturday, 80) || db.settings.workingHoursSaturday,
+      workingHoursSunday: sanitizeText(body.workingHoursSunday, 80) || db.settings.workingHoursSunday,
+      aboutHeadline: sanitizeText(body.aboutHeadline, 200) || db.settings.aboutHeadline,
+      aboutStory: sanitizeText(body.aboutStory, 2000) || db.settings.aboutStory,
+      mission: sanitizeText(body.mission, 800) || db.settings.mission,
+      vision: sanitizeText(body.vision, 800) || db.settings.vision,
+      sterilizationNote: sanitizeText(body.sterilizationNote, 800) || db.settings.sterilizationNote,
+      stats: {
+        patientsServed: sanitizeText(body.stats?.patientsServed, 30) || db.settings.stats.patientsServed,
+        yearsExperience: sanitizeText(body.stats?.yearsExperience, 30) || db.settings.stats.yearsExperience,
+        specialistsCount: sanitizeText(body.stats?.specialistsCount, 30) || db.settings.stats.specialistsCount,
+        sterilizationRate: sanitizeText(body.stats?.sterilizationRate, 30) || db.settings.stats.sterilizationRate,
+      },
+      updatedAt: new Date().toISOString(),
+    };
+    appendAuditLog(
+      db,
+      'AYAR_GUNCELLEME',
+      req.adminEmail ?? 'admin',
+      'Klinik, iletişim ve kurumsal bilgiler güncellendi.',
+      getClientIp(req.headers, req.socket.remoteAddress)
+    );
+    saveDatabase(db);
+    res.json({ settings: db.settings });
+  });
+
+  app.put('/api/admin/slides', requireAdmin, (req: AuthedRequest, res) => {
+    const incoming = req.body?.heroSlides;
+    if (!Array.isArray(incoming) || incoming.length !== 4) {
+      res.status(400).json({ error: 'Ana ekran için tam olarak 4 slayt girilmelidir.' });
+      return;
+    }
+    const slides: HeroSlide[] = incoming.map((s, index) => ({
+      id: sanitizeText(s?.id, 60) || `slide-${index + 1}`,
+      kicker: sanitizeText(s?.kicker, 80),
+      title: sanitizeText(s?.title, 140) || `Slayt ${index + 1}`,
+      subtitle: sanitizeText(s?.subtitle, 400),
+      imageUrl: sanitizeSafeImageUrl(s?.imageUrl),
+      ctaLabel: sanitizeText(s?.ctaLabel, 60) || 'Online Randevu Al',
+      order: index + 1,
+    }));
+
+    const db = loadDatabase();
+    db.heroSlides = slides;
+    appendAuditLog(
+      db,
+      'SLIDER_GUNCELLEME',
+      req.adminEmail ?? 'admin',
+      'Ana ekran 4 fotoğraflı slider güncellendi.',
+      getClientIp(req.headers, req.socket.remoteAddress)
+    );
+    saveDatabase(db);
+    res.json({ heroSlides: db.heroSlides });
+  });
+
+  app.post('/api/admin/doctors', requireAdmin, (req: AuthedRequest, res) => {
+    const db = loadDatabase();
+    const doctor: Doctor = {
+      id: crypto.randomUUID(),
+      name: sanitizeText(req.body?.name, 120),
+      title: sanitizeText(req.body?.title, 80) || 'Diş Hekimi',
+      specialty: sanitizeText(req.body?.specialty, 160),
+      experienceYears: Math.max(0, Math.min(60, Number(req.body?.experienceYears) || 1)),
+      education: sanitizeText(req.body?.education, 260),
+      bio: sanitizeText(req.body?.bio, 1000),
+      photoUrl: sanitizeSafeImageUrl(req.body?.photoUrl),
+      order: db.doctors.length + 1,
+    };
+    if (!doctor.name || !doctor.specialty) {
+      res.status(400).json({ error: 'Hekim adı ve uzmanlık alanı zorunludur.' });
+      return;
+    }
+    db.doctors.push(doctor);
+    appendAuditLog(db, 'HEKIM_EKLEME', req.adminEmail ?? 'admin', doctor.name, getClientIp(req.headers, req.socket.remoteAddress));
+    saveDatabase(db);
+    res.status(201).json({ doctor });
+  });
+
+  app.put('/api/admin/doctors/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const db = loadDatabase();
+    const idx = db.doctors.findIndex((d) => d.id === req.params.id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Hekim bulunamadı.' });
+      return;
+    }
+    const existing = db.doctors[idx];
+    db.doctors[idx] = {
+      ...existing,
+      name: sanitizeText(req.body?.name, 120) || existing.name,
+      title: sanitizeText(req.body?.title, 80) || existing.title,
+      specialty: sanitizeText(req.body?.specialty, 160) || existing.specialty,
+      experienceYears: Math.max(0, Math.min(60, Number(req.body?.experienceYears ?? existing.experienceYears) || 0)),
+      education: sanitizeText(req.body?.education, 260),
+      bio: sanitizeText(req.body?.bio, 1000),
+      photoUrl: sanitizeSafeImageUrl(req.body?.photoUrl),
+    };
+    appendAuditLog(db, 'HEKIM_GUNCELLEME', req.adminEmail ?? 'admin', db.doctors[idx].name, getClientIp(req.headers, req.socket.remoteAddress));
+    saveDatabase(db);
+    res.json({ doctor: db.doctors[idx] });
+  });
+
+  app.delete('/api/admin/doctors/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const db = loadDatabase();
+    const idx = db.doctors.findIndex((d) => d.id === req.params.id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Hekim bulunamadı.' });
+      return;
+    }
+    const [removed] = db.doctors.splice(idx, 1);
+    appendAuditLog(db, 'HEKIM_SILME', req.adminEmail ?? 'admin', removed.name, getClientIp(req.headers, req.socket.remoteAddress));
+    saveDatabase(db);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/admin/treatments', requireAdmin, (req: AuthedRequest, res) => {
+    const db = loadDatabase();
+    const categoryRaw = sanitizeText(req.body?.category, 40) as Treatment['category'];
+    const treatment: Treatment = {
+      id: crypto.randomUUID(),
+      title: sanitizeText(req.body?.title, 140),
+      category: ALLOWED_TREATMENT_CATEGORIES.has(categoryRaw) ? categoryRaw : 'Koruyucu',
+      duration: sanitizeText(req.body?.duration, 60) || '45 dk',
+      shortDescription: sanitizeText(req.body?.shortDescription, 300),
+      details: sanitizeText(req.body?.details, 1500),
+      order: db.treatments.length + 1,
+    };
+    if (!treatment.title || !treatment.shortDescription) {
+      res.status(400).json({ error: 'Uygulama başlığı ve kısa açıklama zorunludur.' });
+      return;
+    }
+    db.treatments.push(treatment);
+    appendAuditLog(db, 'UYGULAMA_EKLEME', req.adminEmail ?? 'admin', treatment.title, getClientIp(req.headers, req.socket.remoteAddress));
+    saveDatabase(db);
+    res.status(201).json({ treatment });
+  });
+
+  app.put('/api/admin/treatments/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const db = loadDatabase();
+    const idx = db.treatments.findIndex((t) => t.id === req.params.id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Uygulama bulunamadı.' });
+      return;
+    }
+    const existing = db.treatments[idx];
+    const categoryRaw = sanitizeText(req.body?.category, 40) as Treatment['category'];
+    db.treatments[idx] = {
+      ...existing,
+      title: sanitizeText(req.body?.title, 140) || existing.title,
+      category: ALLOWED_TREATMENT_CATEGORIES.has(categoryRaw) ? categoryRaw : existing.category,
+      duration: sanitizeText(req.body?.duration, 60) || existing.duration,
+      shortDescription: sanitizeText(req.body?.shortDescription, 300) || existing.shortDescription,
+      details: sanitizeText(req.body?.details, 1500),
+    };
+    appendAuditLog(db, 'UYGULAMA_GUNCELLEME', req.adminEmail ?? 'admin', db.treatments[idx].title, getClientIp(req.headers, req.socket.remoteAddress));
+    saveDatabase(db);
+    res.json({ treatment: db.treatments[idx] });
+  });
+
+  app.delete('/api/admin/treatments/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const db = loadDatabase();
+    const idx = db.treatments.findIndex((t) => t.id === req.params.id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Uygulama bulunamadı.' });
+      return;
+    }
+    const [removed] = db.treatments.splice(idx, 1);
+    appendAuditLog(db, 'UYGULAMA_SILME', req.adminEmail ?? 'admin', removed.title, getClientIp(req.headers, req.socket.remoteAddress));
+    saveDatabase(db);
+    res.json({ ok: true });
+  });
+
+  app.patch('/api/admin/appointments/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const status = sanitizeText(req.body?.status, 30) as AppointmentStatus;
+    if (!ALLOWED_APPOINTMENT_STATUSES.has(status)) {
+      res.status(400).json({ error: 'Geçersiz randevu durumu.' });
+      return;
+    }
+    const db = loadDatabase();
+    const appt = db.appointments.find((a) => a.id === req.params.id);
+    if (!appt) {
+      res.status(404).json({ error: 'Randevu bulunamadı.' });
+      return;
+    }
+    appt.status = status;
+    appendAuditLog(
+      db,
+      'RANDEVU_DURUM',
+      req.adminEmail ?? 'admin',
+      `${appt.referenceCode} -> ${status}`,
+      getClientIp(req.headers, req.socket.remoteAddress)
+    );
+    saveDatabase(db);
+    res.json({ appointment: appt });
+  });
+
+  app.patch('/api/admin/messages/:id/read', requireAdmin, (req: AuthedRequest, res) => {
+    const db = loadDatabase();
+    const msg = db.contactMessages.find((m) => m.id === req.params.id);
+    if (!msg) {
+      res.status(404).json({ error: 'Mesaj bulunamadı.' });
+      return;
+    }
+    msg.isRead = true;
+    saveDatabase(db);
+    res.json({ message: msg });
+  });
+
+  // Safe image upload validated via magic bytes (max 2MB)
+  app.post('/api/admin/upload', requireAdmin, (req: AuthedRequest, res) => {
+    const rawData = typeof req.body?.dataBase64 === 'string' ? req.body.dataBase64 : '';
+    const cleaned = rawData.replace(/^data:image\/(png|jpeg|jpg|webp);base64,/, '');
+    if (!cleaned || cleaned.length > 2_800_000) {
+      res.status(400).json({ error: 'Geçersiz dosya boyutu (maksimum 2 MB).' });
+      return;
+    }
+    let buffer: Buffer;
+    try {
+      buffer = Buffer.from(cleaned, 'base64');
+    } catch {
+      res.status(400).json({ error: 'Dosya çözümlenemedi.' });
+      return;
+    }
+    if (buffer.length > 2 * 1024 * 1024) {
+      res.status(400).json({ error: 'Görsel boyutu en fazla 2 MB olabilir.' });
+      return;
+    }
+    const ext = detectImageExtensionByMagicBytes(buffer);
+    if (!ext) {
+      res.status(400).json({ error: 'Yalnızca gerçek JPG, PNG veya WebP görselleri yüklenebilir.' });
+      return;
+    }
+    const filename = `${crypto.randomUUID()}.${ext}`;
+    const targetPath = resolveSafeChildPath(UPLOADS_DIR, filename);
+    if (!targetPath) {
+      res.status(400).json({ error: 'Geçersiz dosya yolu.' });
+      return;
+    }
+    fs.writeFileSync(targetPath, buffer);
+    const db = loadDatabase();
+    appendAuditLog(db, 'GORSEL_YUKLEME', req.adminEmail ?? 'admin', filename, getClientIp(req.headers, req.socket.remoteAddress));
+    saveDatabase(db);
+    res.status(201).json({ url: `/api/uploads/${filename}` });
+  });
+
+  // Change admin password (when not controlled by env override)
+  app.post('/api/admin/password', requireAdmin, (req: AuthedRequest, res) => {
+    if (getEnvAdminCredentials()) {
+      res.status(400).json({ error: 'Yönetici bilgileri sunucu ortam değişkenlerinden yönetiliyor.' });
+      return;
+    }
+    const currentPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+    const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+    const db = loadDatabase();
+    if (!db.adminUser || !verifyPassword(currentPassword, db.adminUser.passwordSalt, db.adminUser.passwordHash)) {
+      res.status(400).json({ error: 'Mevcut şifreniz doğrulanamadı.' });
+      return;
+    }
+    const strengthError = validatePasswordStrength(newPassword);
+    if (strengthError) {
+      res.status(400).json({ error: strengthError });
+      return;
+    }
+    const { salt, hash } = hashPassword(newPassword);
+    db.adminUser.passwordSalt = salt;
+    db.adminUser.passwordHash = hash;
+    db.adminUser.updatedAt = new Date().toISOString();
+    appendAuditLog(db, 'SIFRE_DEGISIKLIGI', req.adminEmail ?? 'admin', 'Yönetici şifresi yenilendi.', getClientIp(req.headers, req.socket.remoteAddress));
+    saveDatabase(db);
+    revokeAllSessions();
+    const newToken = createSession(db.adminUser.email);
+    res.json({ token: newToken, message: 'Şifreniz güncellendi ve diğer oturumlar kapatıldı.' });
+  });
+
+  // ASP.NET Framework 4.8.0 (Windows / Plesk / IIS) package preview & ZIP export
+  app.get('/api/admin/aspnet-files', requireAdmin, (_req: AuthedRequest, res) => {
+    res.json({ files: listAspNetFiles() });
+  });
+
+  app.get('/api/admin/aspnet-file', requireAdmin, (req: AuthedRequest, res) => {
+    const requestedPath = sanitizeText(req.query.path, 120);
+    const file = getAspNetFileContent(requestedPath);
+    if (!file) {
+      res.status(404).json({ error: 'Dosya bulunamadı.' });
+      return;
+    }
+    res.json(file);
+  });
+
+  app.get('/api/admin/export-aspnet', requireAdmin, async (req: AuthedRequest, res) => {
+    try {
+      const zipBuffer = await buildAspNetZipBuffer();
+      const db = loadDatabase();
+      appendAuditLog(
+        db,
+        'ASPNET_PAKET_INDIRME',
+        req.adminEmail ?? 'admin',
+        'ASP.NET Framework 4.8.0 (IIS/Plesk) ZIP paketi indirildi.',
+        getClientIp(req.headers, req.socket.remoteAddress)
+      );
+      saveDatabase(db);
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', 'attachment; filename="mavident-aspnet48-plesk-iis.zip"');
+      res.setHeader('Content-Length', String(zipBuffer.length));
+      res.send(zipBuffer);
+    } catch {
+      res.status(500).json({ error: 'Paket oluşturulurken bir hata oluştu.' });
+    }
+  });
+
+  // Mount Vite middleware in dev or static dist in production
+  const isProd = process.env.NODE_ENV === 'production';
+  if (!isProd) {
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(process.cwd(), 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Mavi Dent server running on http://localhost:${PORT}`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Server startup failed:', err);
+  process.exit(1);
+});
