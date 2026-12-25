@@ -1,0 +1,85 @@
+<%@ Master Language="C#" AutoEventWireup="true" CodeFile="Site.master.cs" Inherits="SiteMaster" %>
+<!DOCTYPE html>
+<html lang="<%= CurrentLang %>" dir="<%= CurrentDir %>">
+<head runat="server">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title><asp:ContentPlaceHolder ID="TitleContent" runat="server">Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği</asp:ContentPlaceHolder></title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="<%= ResolveUrl("~/Content/site.css") %>" />
+</head>
+<body>
+    <form id="MainForm" runat="server" enctype="multipart/form-data">
+        <header class="site-header">
+            <div class="container-wide header-inner">
+                <a class="brand-link" href="<%= ResolveUrl("~/Default.aspx") %>" aria-label="Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği">
+                    <img class="brand-logo" src="<%= ResolveUrl("~/images/ziyapasa_logo_transparent.png") %>" alt="<%= ClinicNameEncoded %>" />
+                </a>
+
+                <nav class="main-nav" aria-label="Ana menü">
+                    <a class="<%= NavClass("Default.aspx") %>" href="<%= ResolveUrl("~/Default.aspx") %>"><%= T("nav_home") %></a>
+                    <a class="<%= NavClass("Kurumsal.aspx") %>" href="<%= ResolveUrl("~/Kurumsal.aspx") %>"><%= T("nav_about") %></a>
+                    <a class="<%= NavClass("Hekimlerimiz.aspx") %>" href="<%= ResolveUrl("~/Hekimlerimiz.aspx") %>"><%= T("nav_doctors") %></a>
+                    <a class="<%= NavClass("Uygulamalar.aspx") %>" href="<%= ResolveUrl("~/Uygulamalar.aspx") %>"><%= T("nav_treatments") %></a>
+                    <a class="<%= NavClass("Iletisim.aspx") %>" href="<%= ResolveUrl("~/Iletisim.aspx") %>"><%= T("nav_contact") %></a>
+                </nav>
+
+                <div class="header-actions">
+                    <select class="lang-select" aria-label="Dil seçimi" onchange="window.location.href=this.value;">
+                        <option value="?lang=tr" <%= CurrentLang == "tr" ? "selected=\"selected\"" : "" %>>TR</option>
+                        <option value="?lang=en" <%= CurrentLang == "en" ? "selected=\"selected\"" : "" %>>EN</option>
+                        <option value="?lang=de" <%= CurrentLang == "de" ? "selected=\"selected\"" : "" %>>DE</option>
+                        <option value="?lang=ar" <%= CurrentLang == "ar" ? "selected=\"selected\"" : "" %>>AR</option>
+                    </select>
+                    <a class="btn-login" href="<%= ResolveUrl(Request.IsAuthenticated ? "~/Admin/Panel.aspx" : "~/Admin/Login.aspx") %>">
+                        <%= Request.IsAuthenticated ? T("btn_panel") : T("btn_login") %>
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <main>
+            <asp:ContentPlaceHolder ID="MainContent" runat="server" />
+        </main>
+
+        <footer class="site-footer">
+            <div class="container">
+                <div class="footer-grid">
+                    <div>
+                        <p class="footer-brand font-display"><%= ClinicNameEncoded %></p>
+                    </div>
+                    <div>
+                        <p class="footer-heading font-display"><%= T("footer_pages") %></p>
+                        <ul class="footer-links">
+                            <li><a href="<%= ResolveUrl("~/Default.aspx") %>"><%= T("nav_home") %></a></li>
+                            <li><a href="<%= ResolveUrl("~/Kurumsal.aspx") %>"><%= T("nav_about") %></a></li>
+                            <li><a href="<%= ResolveUrl("~/Hekimlerimiz.aspx") %>"><%= T("nav_doctors") %></a></li>
+                            <li><a href="<%= ResolveUrl("~/Uygulamalar.aspx") %>"><%= T("nav_treatments") %></a></li>
+                            <li><a href="<%= ResolveUrl("~/Iletisim.aspx") %>"><%= T("nav_contact") %></a></li>
+                        </ul>
+                    </div>
+                    <div>
+                        <p class="footer-heading font-display"><%= T("footer_contact") %></p>
+                        <p style="margin:0 0 8px;font-size:14px;"><%= AddressEncoded %></p>
+                        <p style="margin:0 0 8px;font-size:14px;" dir="ltr"><%= T("footer_phone") %>: <%= PhoneEncoded %></p>
+                        <p style="margin:0 0 8px;font-size:14px;" dir="ltr"><%= T("footer_email") %>: <%= EmailEncoded %></p>
+                        <p style="margin:10px 0 0;font-size:12px;color:#94A3B8;">
+                            <%= T("footer_weekdays") %> <%= HoursWeekdaysEncoded %> · <%= T("footer_sat") %> <%= HoursSaturdayEncoded %> · <%= T("footer_sun") %> <%= HoursSundayEncoded %>
+                        </p>
+                    </div>
+                </div>
+                <div class="footer-bottom">
+                    <span>© <%= DateTime.Now.Year %> <%= ClinicNameEncoded %>. <%= T("footer_copy") %></span>
+                    <span><%= T("footer_wa_note") %></span>
+                </div>
+            </div>
+        </footer>
+
+        <a class="whatsapp-fab" href="<%= WhatsappHref %>" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">
+            <span>WhatsApp</span>
+        </a>
+    </form>
+</body>
+</html>

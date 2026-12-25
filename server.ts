@@ -1048,7 +1048,7 @@ async function startServer(): Promise<void> {
       );
       saveDatabase(db);
       res.setHeader('Content-Type', 'application/zip');
-      res.setHeader('Content-Disposition', 'attachment; filename="mavident-aspnet48-plesk-iis.zip"');
+      res.setHeader('Content-Disposition', 'attachment; filename="ziyapasa-aspnet48-data-iis.zip"');
       res.setHeader('Content-Length', String(zipBuffer.length));
       res.send(zipBuffer);
     } catch {

@@ -1,7 +1,9 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   Calendar,
+  Download,
   FileCode2,
+  FolderArchive,
   Images,
   LogOut,
   Mail,
@@ -20,6 +22,7 @@ import {
 import type {
   Appointment,
   AppointmentStatus,
+  AspNetFileSummary,
   AuditLogEntry,
   ContactMessage,
   Doctor,
@@ -49,7 +52,8 @@ type TabId =
   | 'doctors'
   | 'treatments'
   | 'users'
-  | 'security';
+  | 'security'
+  | 'aspnet';
 
 const TABS: { id: TabId; label: string; icon: typeof Calendar; adminOnly?: boolean }[] = [
   { id: 'appointments', label: 'Randevular', icon: Calendar },
@@ -60,6 +64,7 @@ const TABS: { id: TabId; label: string; icon: typeof Calendar; adminOnly?: boole
   { id: 'treatments', label: 'Uygulamalar', icon: FileCode2, adminOnly: true },
   { id: 'users', label: 'Kullanıcılar', icon: Users, adminOnly: true },
   { id: 'security', label: 'Güvenlik', icon: Shield, adminOnly: true },
+  { id: 'aspnet', label: 'ASP.NET 4.8 (IIS)', icon: FolderArchive, adminOnly: true },
 ];
 
 export function AdminPanel({
@@ -85,6 +90,10 @@ export function AdminPanel({
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [users, setUsers] = useState<PanelUserSummary[]>([]);
   const [usingEnvOverride, setUsingEnvOverride] = useState(false);
+  const [aspnetFiles, setAspnetFiles] = useState<AspNetFileSummary[]>([]);
+  const [downloadingZip, setDownloadingZip] = useState(false);
+  const [selectedAspNetPath, setSelectedAspNetPath] = useState<string | null>(null);
+  const [selectedAspNetContent, setSelectedAspNetContent] = useState('');
 
   const isAdmin = effectiveRole === 'admin';
   const visibleTabs = isAdmin ? TABS : TABS.filter((tab) => !tab.adminOnly);
@@ -181,6 +190,67 @@ export function AdminPanel({
   useEffect(() => {
     fetchDashboard();
   }, [token]);
+
+  useEffect(() => {
+    if (!isAdmin || activeTab !== 'aspnet' || aspnetFiles.length > 0) return;
+    fetch('/api/admin/aspnet-files', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.files) {
+          setAspnetFiles(data.files);
+        }
+      })
+      .catch(() => {
+        flash('err', 'ASP.NET 4.8 dosya listesi yüklenemedi.');
+      });
+  }, [activeTab, isAdmin, token, aspnetFiles.length]);
+
+  const handlePreviewAspNetFile = async (filePath: string) => {
+    setSelectedAspNetPath(filePath);
+    setSelectedAspNetContent('Yükleniyor...');
+    try {
+      const res = await fetch(`/api/admin/aspnet-file?path=${encodeURIComponent(filePath)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        setSelectedAspNetContent('Dosya içeriği alınamadı.');
+        return;
+      }
+      const data = await res.json();
+      setSelectedAspNetContent(data.content || '');
+    } catch {
+      setSelectedAspNetContent('Bağlantı hatası oluştu.');
+    }
+  };
+
+  const handleDownloadAspNetZip = async () => {
+    setDownloadingZip(true);
+    try {
+      const res = await fetch('/api/admin/export-aspnet', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        flash('err', 'ZIP paketi oluşturulamadı.');
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'ziyapasa-aspnet48-data-iis.zip';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      flash('ok', 'ASP.NET 4.8 (data/ klasörlü) ZIP paketi indirildi.');
+    } catch {
+      flash('err', 'İndirme sırasında hata oluştu.');
+    } finally {
+      setDownloadingZip(false);
+    }
+  };
 
   const handleUploadImage = async (
     file: File,
@@ -1340,6 +1410,83 @@ export function AdminPanel({
                       </table>
                     </div>
                   )}
+                </div>
+              </div>
+            )}
+
+            {/* ASP.NET 4.8 (IIS / data/ klasörlü) */}
+            {isAdmin && activeTab === 'aspnet' && (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
+                  <div>
+                    <h2 className="font-display text-lg font-bold text-[#0C2340]">
+                      ASP.NET Framework 4.8 (IIS / Plesk) Paketi
+                    </h2>
+                    <p className="mt-1 max-w-2xl text-sm text-slate-600">
+                      SQL Server gerektirmez. Tüm site ayarları, hekimler, uygulamalar, randevular, mesajlar ve yüklenen görseller{' '}
+                      <strong className="font-semibold text-[#0C2340]">data/</strong> klasöründe saklanır. Plesk üzerinde{' '}
+                      <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">data/</code> klasörüne yazma (Modify) izni vermeniz yeterlidir.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={downloadingZip}
+                    onClick={handleDownloadAspNetZip}
+                    className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0B63B6] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#094F94] disabled:opacity-60"
+                  >
+                    <Download className="h-4 w-4" />
+                    {downloadingZip ? 'Hazırlanıyor...' : 'ZIP Paketini İndir'}
+                  </button>
+                </div>
+
+                <div className="grid gap-5 lg:grid-cols-12">
+                  <div className="space-y-1.5 lg:col-span-5">
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Paket Dosyaları ({aspnetFiles.length})
+                    </p>
+                    <div className="max-h-[460px] divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">
+                      {aspnetFiles.map((file) => {
+                        const active = selectedAspNetPath === file.path;
+                        return (
+                          <button
+                            key={file.path}
+                            type="button"
+                            onClick={() => handlePreviewAspNetFile(file.path)}
+                            className={`w-full px-3.5 py-2.5 text-left transition-colors ${
+                              active ? 'bg-[#E6F1FB]' : 'hover:bg-slate-50'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="truncate font-mono text-xs font-semibold text-[#0C2340]">
+                                {file.path}
+                              </span>
+                              <span className="shrink-0 text-[11px] font-medium text-[#0B63B6]">
+                                {file.category}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-xs text-slate-500">{file.description}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-7">
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      {selectedAspNetPath ? selectedAspNetPath : 'Önizleme'}
+                    </p>
+                    <div className="h-[460px] overflow-auto rounded-xl border border-slate-200 bg-slate-950 p-4">
+                      {selectedAspNetPath ? (
+                        <pre className="whitespace-pre font-mono text-xs leading-relaxed text-slate-100">
+                          {selectedAspNetContent}
+                        </pre>
+                      ) : (
+                        <p className="text-sm text-slate-400">
+                          İçeriğini incelemek için soldaki listeden bir dosya seçin veya sağ üstteki butonla ZIP paketini indirin.
+                        </p>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
             )}

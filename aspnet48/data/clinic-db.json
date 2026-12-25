@@ -1,0 +1,151 @@
+{
+  "settings": {
+    "clinicName": "Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği",
+    "tagline": "Modern Ağız ve Diş Sağlığı Kliniği",
+    "phone": "+90 530 646 82 92",
+    "emergencyPhone": "",
+    "whatsappNumber": "905306468292",
+    "whatsappGreeting": "Merhaba, Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği'nden randevu ve tedavi bilgisi almak istiyorum.",
+    "email": "info@ziyapasadis.com",
+    "address": "Kurtuluş, 64009. Sk. Atakan Apt B Blok Kat:2 Daire:4, 01130 Seyhan/Adana",
+    "city": "",
+    "workingHoursWeekdays": "09:00 – 18:00",
+    "workingHoursSaturday": "09:00 – 12:00",
+    "workingHoursSunday": "Kapalı",
+    "aboutHeadline": "Bilimsel tanı, sakin ortam ve şeffaf tedavi planlaması",
+    "aboutStory": "Özel Ziyapaşa Ağız ve Diş Sağlığı Polikliniği, dijital görüntüleme ve minimal invaziv diş hekimliği yaklaşımını bir araya getirerek hastalarına konforlu ve öngörülebilir tedaviler sunmak amacıyla kuruldu. Her hasta için ayrıntılı ilk muayene, üç boyutlu tarama ve yazılı tedavi takvimi ile ilerliyoruz.",
+    "mission": "Kanıta dayalı yöntemler, yüksek sterilizasyon disiplini ve açık iletişim ile her yaştan hastanın ağız ve diş sağlığını uzun yıllar korumak.",
+    "vision": "Türkiye’de dijital diş hekimliği standartlarını belirleyen, hasta güvenini ve klinik kaliteyi merkeze alan öncü bir sağlık kurumu olmak.",
+    "sterilizationNote": "Tüm el aletleri her hasta sonrasında Avrupa EN 13060 B-sınıfı otoklav cihazlarında sterilize edilir ve tek kullanımlık koruyucu paketlerde saklanır.",
+    "stats": {
+      "patientsServed": "",
+      "yearsExperience": "",
+      "specialistsCount": "",
+      "sterilizationRate": ""
+    },
+    "updatedAt": "2026-12-25T00:00:00.000Z"
+  },
+  "heroSlides": [
+    {
+      "id": "slide-1",
+      "kicker": "Seyhan · Adana",
+      "title": "Sakin, ferah ve modern klinik deneyimi",
+      "subtitle": "Gün ışığı alan bekleme alanlarımız ve kişiye özel randevu akışımızla diş hekimi ziyaretinizi konforlu hale getiriyoruz.",
+      "imageUrl": "~/images/hero_clinic_lobby.jpg",
+      "ctaLabel": "Online Randevu Al",
+      "order": 1
+    },
+    {
+      "id": "slide-2",
+      "kicker": "İleri Teknoloji",
+      "title": "Dijital planlama ile hassas tedaviler",
+      "subtitle": "Ergonomik tedavi ünitelerimiz ve uluslararası standartlarda sterilizasyon protokollerimizle güvenle hizmet veriyoruz.",
+      "imageUrl": "~/images/hero_dental_suite.jpg",
+      "ctaLabel": "Uygulamaları İncele",
+      "order": 2
+    },
+    {
+      "id": "slide-3",
+      "kicker": "Estetik Diş Hekimliği",
+      "title": "Yüzünüzle uyumlu, doğal gülüş tasarımı",
+      "subtitle": "Zirkonyum, porselen lamina ve profesyonel beyazlatma uygulamalarında doğallığı ve diş dokusunu koruyoruz.",
+      "imageUrl": "~/images/hero_smile_portrait.jpg",
+      "ctaLabel": "Hekimlerimizle Tanışın",
+      "order": 3
+    },
+    {
+      "id": "slide-4",
+      "kicker": "3B Tarama & İmplant",
+      "title": "Ölçüsüz dijital tarama ve cerrahi rehber",
+      "subtitle": "Üç boyutlu tomografi destekli implant ve şeffaf plak planlaması sayesinde işlem süresini kısaltıyoruz.",
+      "imageUrl": "~/images/hero_digital_scan.jpg",
+      "ctaLabel": "Randevu Oluştur",
+      "order": 4
+    }
+  ],
+  "doctors": [
+    {
+      "id": "89b601bc-5ad4-4e09-a4e3-8a97e7fe690f",
+      "name": "Buket Ünal Uğuz",
+      "title": "Diş Hekimi",
+      "specialty": "Diş Hekimi",
+      "experienceYears": 0,
+      "education": "",
+      "bio": "Gazi Üniversitesi mezunu. Beyazlatma, diş taşı temizliği, kompozit dolgu, cerrahi implant, botulinum toksin uygulaması (botoks), çocuk diş sağlığı, köprü ve lamina işlemleri yapmaktadır.",
+      "photoUrl": "",
+      "order": 1
+    },
+    {
+      "id": "a192fd9f-ca41-4310-a054-c7340a9e0300",
+      "name": "Mustafa Bilgilioğlu",
+      "title": "Diş Hekimi",
+      "specialty": "Diş Hekimi",
+      "experienceYears": 0,
+      "education": "",
+      "bio": "Gazi Üniversitesi Diş Hekimliği Fakültesi'nden 1988 yılında mezun oldu. İmplant, kanal tedavisi, estetik dolgular ve diş beyazlatma işlemleri yapmaktadır.",
+      "photoUrl": "",
+      "order": 2
+    }
+  ],
+  "treatments": [
+    {
+      "id": "tr-1",
+      "title": "Dijital İmplant Tedavisi",
+      "category": "Cerrahi",
+      "duration": "45–60 dk",
+      "shortDescription": "3B tomografi rehberliğinde titanyum veya seramik implant uygulamaları.",
+      "details": "Eksik dişlerin fonksiyon ve estetiğini komşu dişlere zarar vermeden geri kazandırıyoruz. Planlama aşamasında kemik yoğunluğu dijital olarak ölçülür ve işlem kişiye özel rehberlerle uygulanır.",
+      "order": 1
+    },
+    {
+      "id": "tr-2",
+      "title": "Porselen Lamina & Gülüş Tasarımı",
+      "category": "Estetik",
+      "duration": "2–3 Seans",
+      "shortDescription": "Diş minesini minimum düzeyde aşındıran ultra ince yaprak porselenler.",
+      "details": "Yüz oranları, dudak hattı ve doğal diş rengi dijital ortamda analiz edilerek tedavi öncesinde geçici prova ile yeni gülüşünüzü görmeniz sağlanır.",
+      "order": 2
+    },
+    {
+      "id": "tr-3",
+      "title": "Zirkonyum Kaplama",
+      "category": "Estetik",
+      "duration": "5–7 Gün",
+      "shortDescription": "Metal desteksiz, ışık geçirgenliği yüksek ve biyouyumlu restorasyonlar.",
+      "details": "Diş eti uyumu yüksek olan zirkonyum altyapılar, hem ön bölge estetiğinde hem de arka bölge çiğneme direncinde uzun ömürlü çözüm sunar.",
+      "order": 3
+    },
+    {
+      "id": "tr-4",
+      "title": "Şeffaf Plak (Telsiz Ortodonti)",
+      "category": "Ortodonti",
+      "duration": "6–18 Ay",
+      "shortDescription": "Dışarıdan fark edilmeyen, çıkarılabilir plaklarla kademeli diş hizalama.",
+      "details": "Ağız içi 3B tarayıcı ile ölçü alınarak tüm tedavi süreci simüle edilir. Yemek ve diş fırçalama sırasında kolayca çıkarılabilir.",
+      "order": 4
+    },
+    {
+      "id": "tr-5",
+      "title": "Ofis Tipi Diş Beyazlatma",
+      "category": "Estetik",
+      "duration": "45 dk",
+      "shortDescription": "Diş eti bariyerli, kontrollü klinik beyazlatma uygulaması.",
+      "details": "Hassasiyet kontrolü için koruyucu jeller eşliğinde tek seansta birkaç ton daha aydınlık ve doğal bir görünüm elde edilir.",
+      "order": 5
+    },
+    {
+      "id": "tr-6",
+      "title": "Koruyucu Bakım & Kanal Tedavisi",
+      "category": "Koruyucu",
+      "duration": "30–60 dk",
+      "shortDescription": "Diş taşı temizliği, periyodik kontroller ve mikroskop destekli endodonti.",
+      "details": "Doğal dişleri korumayı önceliklendiren yaklaşımımızla altı aylık düzenli bakım ve hassas kanal tedavileri uyguluyoruz.",
+      "order": 6
+    }
+  ],
+  "appointments": [],
+  "contactMessages": [],
+  "auditLogs": [],
+  "adminUser": null,
+  "users": []
+}
