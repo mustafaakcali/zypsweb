@@ -95,28 +95,65 @@
 
             <!-- ANA EKRAN SLIDER (ADMIN) -->
             <asp:Panel ID="pnlSlides" runat="server" CssClass="panel-card" Visible="false">
-                <h2 class="font-display" style="font-size:20px;color:#0C2340;margin-bottom:16px;">Ana Ekran Slaytları (4 Fotoğraf)</h2>
-                <asp:Repeater ID="rptSlides" runat="server">
+                <h2 class="font-display" style="font-size:20px;color:#0C2340;margin-bottom:6px;">Ana Ekran Slaytları (4 Fotoğraf)</h2>
+                <p style="margin:0 0 16px;font-size:13px;color:#64748B;">Fotoğraf veya metin değiştirdiğiniz slaytın altında Güncelle ve İptal butonları görünür.</p>
+                <asp:Repeater ID="rptSlides" runat="server" OnItemCommand="rptSlides_ItemCommand">
                     <ItemTemplate>
-                        <div class="sub-form" style="margin-top:0;margin-bottom:16px;">
+                        <div class="sub-form slide-editor-card" style="margin-top:0;margin-bottom:16px;">
                             <asp:HiddenField ID="hfSlideId" runat="server" Value='<%# Eval("id") %>' />
                             <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;">
                                 <img src='<%# ResolveImageUrl(Eval("imageUrl")) %>' alt="" style="width:140px;height:86px;object-fit:cover;border-radius:8px;border:1px solid #E2E8F0;" />
                                 <div style="flex:1;min-width:260px;">
                                     <div class="form-grid-2">
-                                        <div class="field"><label>Üst Etiket</label><asp:TextBox ID="txtSlideKicker" runat="server" CssClass="input" Text='<%# Eval("kicker") %>' MaxLength="80" /></div>
-                                        <div class="field"><label>Buton Metni</label><asp:TextBox ID="txtSlideCta" runat="server" CssClass="input" Text='<%# Eval("ctaLabel") %>' MaxLength="60" /></div>
+                                        <div class="field"><label>Üst Etiket</label><asp:TextBox ID="txtSlideKicker" runat="server" CssClass="input slide-watch" Text='<%# Eval("kicker") %>' MaxLength="80" /></div>
+                                        <div class="field"><label>Buton Metni</label><asp:TextBox ID="txtSlideCta" runat="server" CssClass="input slide-watch" Text='<%# Eval("ctaLabel") %>' MaxLength="60" /></div>
                                     </div>
-                                    <div class="field"><label>Başlık</label><asp:TextBox ID="txtSlideTitle" runat="server" CssClass="input" Text='<%# Eval("title") %>' MaxLength="140" /></div>
-                                    <div class="field"><label>Alt Metin</label><asp:TextBox ID="txtSlideSubtitle" runat="server" CssClass="input" Text='<%# Eval("subtitle") %>' MaxLength="400" /></div>
-                                    <div class="field"><label>Yeni Fotoğraf Yükle (JPG/PNG/WebP, max 2 MB)</label><asp:FileUpload ID="fuSlideImage" runat="server" CssClass="input" style="padding-top:8px;" /></div>
+                                    <div class="field"><label>Başlık</label><asp:TextBox ID="txtSlideTitle" runat="server" CssClass="input slide-watch" Text='<%# Eval("title") %>' MaxLength="140" /></div>
+                                    <div class="field"><label>Alt Metin</label><asp:TextBox ID="txtSlideSubtitle" runat="server" CssClass="input slide-watch" Text='<%# Eval("subtitle") %>' MaxLength="400" /></div>
+                                    <div class="field"><label>Yeni Fotoğraf Yükle (JPG/PNG/WebP, max 2 MB)</label><asp:FileUpload ID="fuSlideImage" runat="server" CssClass="input slide-watch" style="padding-top:8px;" /></div>
                                     <asp:HiddenField ID="hfSlideImageUrl" runat="server" Value='<%# Eval("imageUrl") %>' />
                                 </div>
+                            </div>
+                            <div class="slide-actions" style="display:none;justify-content:flex-end;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid #E2E8F0;">
+                                <asp:LinkButton runat="server" CssClass="btn-outline" style="height:36px;padding:0 14px;" CommandName="CancelSlide" CommandArgument='<%# Eval("id") %>' CausesValidation="false">İptal</asp:LinkButton>
+                                <asp:LinkButton runat="server" CssClass="btn-primary" style="height:36px;padding:0 18px;font-size:13px;" CommandName="UpdateSlide" CommandArgument='<%# Eval("id") %>'>Güncelle</asp:LinkButton>
                             </div>
                         </div>
                     </ItemTemplate>
                 </asp:Repeater>
-                <asp:Button ID="btnSaveSlides" runat="server" Text="Slaytları Kaydet" CssClass="btn-primary" OnClick="btnSaveSlides_Click" />
+                <script type="text/javascript">
+                    (function () {
+                        var cards = document.querySelectorAll('.slide-editor-card');
+                        for (var i = 0; i < cards.length; i++) {
+                            (function (card) {
+                                var inputs = card.querySelectorAll('.slide-watch');
+                                var actions = card.querySelector('.slide-actions');
+                                if (!actions) return;
+                                var initials = [];
+                                for (var j = 0; j < inputs.length; j++) {
+                                    initials.push(inputs[j].type === 'file' ? '' : inputs[j].value);
+                                }
+                                function checkDirty() {
+                                    var dirty = false;
+                                    for (var k = 0; k < inputs.length; k++) {
+                                        if (inputs[k].type === 'file') {
+                                            if (inputs[k].value) dirty = true;
+                                        } else if (inputs[k].value !== initials[k]) {
+                                            dirty = true;
+                                        }
+                                    }
+                                    actions.style.display = dirty ? 'flex' : 'none';
+                                    card.style.borderColor = dirty ? 'rgba(11,99,182,0.55)' : '#E2E8F0';
+                                    card.style.background = dirty ? '#F2F7FC' : '#F8FAFC';
+                                }
+                                for (var m = 0; m < inputs.length; m++) {
+                                    inputs[m].addEventListener('input', checkDirty);
+                                    inputs[m].addEventListener('change', checkDirty);
+                                }
+                            })(cards[i]);
+                        }
+                    })();
+                </script>
             </asp:Panel>
 
             <!-- KURUMSAL & İLETİŞİM (ADMIN) -->

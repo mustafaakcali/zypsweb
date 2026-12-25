@@ -83,6 +83,8 @@ export function AdminPanel({
 
   const [settings, setSettings] = useState<SiteSettings | null>(null);
   const [heroSlides, setHeroSlides] = useState<HeroSlide[]>([]);
+  const [savedHeroSlides, setSavedHeroSlides] = useState<HeroSlide[]>([]);
+  const [savingSlideId, setSavingSlideId] = useState<string | null>(null);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [treatments, setTreatments] = useState<Treatment[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -169,7 +171,9 @@ export function AdminPanel({
       setMessages(data.contactMessages || []);
       if (serverRole === 'admin') {
         setSettings(data.settings);
-        setHeroSlides(data.heroSlides || []);
+        const loadedSlides: HeroSlide[] = data.heroSlides || [];
+        setHeroSlides(loadedSlides);
+        setSavedHeroSlides(loadedSlides.map((s) => ({ ...s })));
         setDoctors(data.doctors || []);
         setTreatments(data.treatments || []);
         setAuditLogs(data.auditLogs || []);
@@ -302,23 +306,53 @@ export function AdminPanel({
     }
   };
 
-  const handleSaveSlides = async () => {
+  const isSlideDirty = (idx: number): boolean => {
+    const curr = heroSlides[idx];
+    const orig = savedHeroSlides[idx];
+    if (!curr || !orig) return false;
+    return (
+      curr.imageUrl !== orig.imageUrl ||
+      curr.kicker !== orig.kicker ||
+      curr.title !== orig.title ||
+      curr.subtitle !== orig.subtitle ||
+      curr.ctaLabel !== orig.ctaLabel
+    );
+  };
+
+  const handleUpdateSlide = async (idx: number) => {
+    const target = heroSlides[idx];
+    if (!target) return;
+    setSavingSlideId(target.id);
     try {
+      const nextPayload = savedHeroSlides.map((s, i) => (i === idx ? { ...target } : { ...s }));
       const res = await fetch('/api/admin/slides', {
         method: 'PUT',
         headers: authHeaders,
-        body: JSON.stringify({ heroSlides }),
+        body: JSON.stringify({ heroSlides: nextPayload }),
       });
       const data = await res.json();
       if (!res.ok) {
-        flash('err', data?.error || 'Slaytlar kaydedilemedi.');
+        flash('err', data?.error || 'Slayt güncellenemedi.');
         return;
       }
+      const updatedSlide = Array.isArray(data?.heroSlides) && data.heroSlides[idx]
+        ? data.heroSlides[idx]
+        : { ...target };
+      setSavedHeroSlides((prev) => prev.map((s, i) => (i === idx ? { ...updatedSlide } : s)));
+      setHeroSlides((prev) => prev.map((s, i) => (i === idx ? { ...updatedSlide } : s)));
       onSiteContentUpdated();
-      flash('ok', 'Ana ekran 4 fotoğraflı slider güncellendi.');
+      flash('ok', `Fotoğraf ${idx + 1} güncellendi.`);
     } catch {
       flash('err', 'Bağlantı hatası.');
+    } finally {
+      setSavingSlideId(null);
     }
+  };
+
+  const handleCancelSlide = (idx: number) => {
+    const orig = savedHeroSlides[idx];
+    if (!orig) return;
+    setHeroSlides((prev) => prev.map((s, i) => (i === idx ? { ...orig } : s)));
   };
 
   const handleUpdateAppointmentStatus = async (id: string, status: AppointmentStatus) => {
@@ -766,93 +800,114 @@ export function AdminPanel({
             {/* Ana Ekran 4 Fotoğraf */}
             {isAdmin && activeTab === 'slides' && (
               <div className="space-y-6">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div>
-                    <h2 className="font-display text-lg font-bold text-[#0C2340]">
-                      Ana Ekran 4 Fotoğraflı Slider
-                    </h2>
-                    <p className="mt-1 text-xs text-slate-600">
-                      Ana ekranda sürekli dönen 4 fotoğrafı, başlıklarını ve alt metinlerini buradan güncelleyebilirsiniz.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleSaveSlides}
-                    className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0B63B6] px-4 text-sm font-semibold text-white hover:bg-[#094F94]"
-                  >
-                    <Save className="h-4 w-4" />
-                    <span>Tüm Slaytları Kaydet</span>
-                  </button>
+                <div>
+                  <h2 className="font-display text-lg font-bold text-[#0C2340]">
+                    Ana Ekran 4 Fotoğraflı Slider
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-600">
+                    Ana ekranda sürekli dönen 4 fotoğrafı, başlıklarını ve alt metinlerini buradan güncelleyebilirsiniz. Değişiklik yaptığınız kartın altında Güncelle ve İptal butonları görünür.
+                  </p>
                 </div>
 
                 <div className="grid gap-6 md:grid-cols-2">
-                  {heroSlides.map((slide, idx) => (
-                    <div
-                      key={slide.id}
-                      className="space-y-3 rounded-xl border border-slate-200 bg-[#F8FAFC] p-4"
-                    >
-                      <div className="aspect-video overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-                        <ClinicImage src={slide.imageUrl} alt={slide.title} />
+                  {heroSlides.map((slide, idx) => {
+                    const dirty = isSlideDirty(idx);
+                    const isSaving = savingSlideId === slide.id;
+                    return (
+                      <div
+                        key={slide.id}
+                        className={`space-y-3 rounded-xl border p-4 transition-colors ${
+                          dirty
+                            ? 'border-[#0B63B6]/50 bg-[#E6F1FB]/40'
+                            : 'border-slate-200 bg-[#F8FAFC]'
+                        }`}
+                      >
+                        <div className="aspect-video overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+                          <ClinicImage src={slide.imageUrl} alt={slide.title} />
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-[#0B63B6]">
+                            Fotoğraf {idx + 1} / 4
+                          </span>
+                          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                            <Upload className="h-3.5 w-3.5" />
+                            <span>Fotoğraf Yükle</span>
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              className="sr-only"
+                              onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                                const file = e.target.files?.[0];
+                                if (file) {
+                                  handleUploadImage(file, (url) => {
+                                    setHeroSlides((prev) =>
+                                      prev.map((s, i) => (i === idx ? { ...s, imageUrl: url } : s))
+                                    );
+                                  });
+                                }
+                                e.target.value = '';
+                              }}
+                            />
+                          </label>
+                        </div>
+                        <input
+                          type="text"
+                          value={slide.kicker}
+                          onChange={(e) =>
+                            setHeroSlides((prev) =>
+                              prev.map((s, i) => (i === idx ? { ...s, kicker: e.target.value } : s))
+                            )
+                          }
+                          placeholder="Üst kısa etiket"
+                          className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                        />
+                        <input
+                          type="text"
+                          value={slide.title}
+                          onChange={(e) =>
+                            setHeroSlides((prev) =>
+                              prev.map((s, i) => (i === idx ? { ...s, title: e.target.value } : s))
+                            )
+                          }
+                          placeholder="Başlık"
+                          className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium"
+                        />
+                        <textarea
+                          rows={2}
+                          value={slide.subtitle}
+                          onChange={(e) =>
+                            setHeroSlides((prev) =>
+                              prev.map((s, i) => (i === idx ? { ...s, subtitle: e.target.value } : s))
+                            )
+                          }
+                          placeholder="Açıklama"
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                        />
+                        {dirty && (
+                          <div className="flex items-center justify-end gap-2 border-t border-slate-200/80 pt-3">
+                            <button
+                              type="button"
+                              disabled={isSaving}
+                              onClick={() => handleCancelSlide(idx)}
+                              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                              <span>İptal</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isSaving}
+                              onClick={() => handleUpdateSlide(idx)}
+                              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0B63B6] px-4 text-xs font-semibold text-white hover:bg-[#094F94] disabled:opacity-60"
+                            >
+                              <Save className="h-3.5 w-3.5" />
+                              <span>{isSaving ? 'Güncelleniyor...' : 'Güncelle'}</span>
+                            </button>
+                          </div>
+                        )}
                       </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-[#0B63B6]">
-                          Fotoğraf {idx + 1} / 4
-                        </span>
-                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                          <Upload className="h-3.5 w-3.5" />
-                          <span>Fotoğraf Yükle</span>
-                          <input
-                            type="file"
-                            accept="image/jpeg,image/png,image/webp"
-                            className="sr-only"
-                            onChange={(e: ChangeEvent<HTMLInputElement>) => {
-                              const file = e.target.files?.[0];
-                              if (file) {
-                                handleUploadImage(file, (url) => {
-                                  setHeroSlides((prev) =>
-                                    prev.map((s, i) => (i === idx ? { ...s, imageUrl: url } : s))
-                                  );
-                                });
-                              }
-                            }}
-                          />
-                        </label>
-                      </div>
-                      <input
-                        type="text"
-                        value={slide.kicker}
-                        onChange={(e) =>
-                          setHeroSlides((prev) =>
-                            prev.map((s, i) => (i === idx ? { ...s, kicker: e.target.value } : s))
-                          )
-                        }
-                        placeholder="Üst kısa etiket"
-                        className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
-                      />
-                      <input
-                        type="text"
-                        value={slide.title}
-                        onChange={(e) =>
-                          setHeroSlides((prev) =>
-                            prev.map((s, i) => (i === idx ? { ...s, title: e.target.value } : s))
-                          )
-                        }
-                        placeholder="Başlık"
-                        className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium"
-                      />
-                      <textarea
-                        rows={2}
-                        value={slide.subtitle}
-                        onChange={(e) =>
-                          setHeroSlides((prev) =>
-                            prev.map((s, i) => (i === idx ? { ...s, subtitle: e.target.value } : s))
-                          )
-                        }
-                        placeholder="Açıklama"
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                      />
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}

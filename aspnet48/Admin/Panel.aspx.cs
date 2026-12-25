@@ -194,49 +194,56 @@ public partial class AdminPanelPage : System.Web.UI.Page
         ApplyTabVisibility(db);
     }
 
-    protected void btnSaveSlides_Click(object sender, EventArgs e)
+    protected void rptSlides_ItemCommand(object source, RepeaterCommandEventArgs e)
     {
         if (!IsAdmin || !VerifyCsrf()) return;
         ClinicDatabase db = ClinicStore.Load();
 
-        for (int i = 0; i < rptSlides.Items.Count; i++)
+        if (e.CommandName == "CancelSlide")
         {
-            RepeaterItem item = rptSlides.Items[i];
-            HiddenField hfId = item.FindControl("hfSlideId") as HiddenField;
-            HiddenField hfImg = item.FindControl("hfSlideImageUrl") as HiddenField;
-            TextBox txtKicker = item.FindControl("txtSlideKicker") as TextBox;
-            TextBox txtCta = item.FindControl("txtSlideCta") as TextBox;
-            TextBox txtTitle = item.FindControl("txtSlideTitle") as TextBox;
-            TextBox txtSub = item.FindControl("txtSlideSubtitle") as TextBox;
-            FileUpload fu = item.FindControl("fuSlideImage") as FileUpload;
-
-            if (hfId == null) continue;
-            HeroSlide slide = db.heroSlides.FirstOrDefault(delegate(HeroSlide s) { return s.id == hfId.Value; });
-            if (slide == null) continue;
-
-            if (txtKicker != null) slide.kicker = SecurityHelper.SanitizeText(txtKicker.Text, 80);
-            if (txtCta != null) slide.ctaLabel = SecurityHelper.SanitizeText(txtCta.Text, 60);
-            if (txtTitle != null) slide.title = SecurityHelper.SanitizeText(txtTitle.Text, 140);
-            if (txtSub != null) slide.subtitle = SecurityHelper.SanitizeText(txtSub.Text, 400);
-            if (hfImg != null) slide.imageUrl = SecurityHelper.SanitizeSafeUrl(hfImg.Value);
-
-            if (fu != null && fu.HasFile)
-            {
-                string uploadErr;
-                string savedUrl = SecurityHelper.SaveUploadedImage(fu.PostedFile, out uploadErr);
-                if (savedUrl == null)
-                {
-                    ShowNotice("Slayt görseli yüklenemedi: " + uploadErr, true);
-                    ApplyTabVisibility(db);
-                    return;
-                }
-                slide.imageUrl = savedUrl;
-            }
+            lblNotice.Visible = false;
+            ApplyTabVisibility(db);
+            return;
         }
 
-        ClinicStore.AppendAuditLog(db, "SLAYT_GUNCELLEME", CurrentUserEmail, "Ana ekran slaytları güncellendi.", SecurityHelper.GetClientIp());
+        if (e.CommandName != "UpdateSlide") return;
+
+        string targetId = Convert.ToString(e.CommandArgument ?? "");
+        RepeaterItem item = e.Item;
+        if (item == null || string.IsNullOrEmpty(targetId)) return;
+
+        HeroSlide slide = db.heroSlides.FirstOrDefault(delegate(HeroSlide s) { return s.id == targetId; });
+        if (slide == null) return;
+
+        HiddenField hfImg = item.FindControl("hfSlideImageUrl") as HiddenField;
+        TextBox txtKicker = item.FindControl("txtSlideKicker") as TextBox;
+        TextBox txtCta = item.FindControl("txtSlideCta") as TextBox;
+        TextBox txtTitle = item.FindControl("txtSlideTitle") as TextBox;
+        TextBox txtSub = item.FindControl("txtSlideSubtitle") as TextBox;
+        FileUpload fu = item.FindControl("fuSlideImage") as FileUpload;
+
+        if (txtKicker != null) slide.kicker = SecurityHelper.SanitizeText(txtKicker.Text, 80);
+        if (txtCta != null) slide.ctaLabel = SecurityHelper.SanitizeText(txtCta.Text, 60);
+        if (txtTitle != null) slide.title = SecurityHelper.SanitizeText(txtTitle.Text, 140);
+        if (txtSub != null) slide.subtitle = SecurityHelper.SanitizeText(txtSub.Text, 400);
+        if (hfImg != null) slide.imageUrl = SecurityHelper.SanitizeSafeUrl(hfImg.Value);
+
+        if (fu != null && fu.HasFile)
+        {
+            string uploadErr;
+            string savedUrl = SecurityHelper.SaveUploadedImage(fu.PostedFile, out uploadErr);
+            if (savedUrl == null)
+            {
+                ShowNotice("Slayt görseli yüklenemedi: " + uploadErr, true);
+                ApplyTabVisibility(db);
+                return;
+            }
+            slide.imageUrl = savedUrl;
+        }
+
+        ClinicStore.AppendAuditLog(db, "SLAYT_GUNCELLEME", CurrentUserEmail, slide.title + " güncellendi.", SecurityHelper.GetClientIp());
         ClinicStore.Save(db);
-        ShowNotice("Ana ekran slaytları kaydedildi.", false);
+        ShowNotice("Slayt güncellendi.", false);
         ApplyTabVisibility(db);
     }
 

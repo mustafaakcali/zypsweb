@@ -126,7 +126,6 @@ export interface UIStrings {
     kicker: string;
     heading: string;
     description: string;
-    point1: string;
     point2: string;
     successTitle: string;
     successDesc: string;
@@ -328,8 +327,7 @@ export const UI_STRINGS: Record<Language, UIStrings> = {
       kicker: 'Online Randevu',
       heading: 'Uygun tarih ve hekiminizi hemen seçin',
       description:
-        'Dolu saat dilimleri anlık olarak kapatılır. Talebiniz kaydedildiğinde size özel bir takip kodu oluşturulur ve kliniğimiz onay için sizi arar.',
-      point1: 'Çift randevu korumalı anlık saat kontrolü',
+        'Talebiniz kaydedildiğinde size özel bir takip kodu oluşturulur ve kliniğimiz onay için sizi arar.',
       point2: 'İlk muayene ortalama 30 dakika sürer',
       successTitle: 'Randevu talebiniz alındı',
       successDesc: 'Klinik ekibimiz onay için en kısa sürede sizinle iletişime geçecektir.',
@@ -533,8 +531,7 @@ export const UI_STRINGS: Record<Language, UIStrings> = {
       kicker: 'Online Appointment',
       heading: 'Choose your preferred date and dentist',
       description:
-        'Booked slots are blocked instantly. Once submitted, you receive a reference code and our clinic calls to confirm.',
-      point1: 'Real-time slot protection against double booking',
+        'Once submitted, you receive a reference code and our clinic calls to confirm.',
       point2: 'Initial examination takes about 30 minutes',
       successTitle: 'Appointment request received',
       successDesc: 'Our clinic team will contact you shortly to confirm.',
@@ -738,8 +735,7 @@ export const UI_STRINGS: Record<Language, UIStrings> = {
       kicker: 'Online-Termin',
       heading: 'Wunschtermin und Zahnarzt wählen',
       description:
-        'Belegte Zeiten werden sofort gesperrt. Sie erhalten einen Referenzcode und unser Team ruft zur Bestätigung an.',
-      point1: 'Echtzeit-Schutz vor Doppelbuchungen',
+        'Sie erhalten einen Referenzcode und unser Team ruft zur Bestätigung an.',
       point2: 'Erstberatung dauert ca. 30 Minuten',
       successTitle: 'Terminanfrage erhalten',
       successDesc: 'Unser Team wird sich in Kürze zur Bestätigung melden.',
@@ -941,8 +937,7 @@ export const UI_STRINGS: Record<Language, UIStrings> = {
       kicker: 'حجز موعد إلكتروني',
       heading: 'اختر التاريخ والطبيب المناسب لك الآن',
       description:
-        'تُغلق الأوقات المحجوزة تلقائياً. عند إرسال طلبك تحصل على رمز متابعة وسيتصل بك فريقنا للتأكيد.',
-      point1: 'تحقق فوري من المواعيد لمنع الحجز المزدوج',
+        'عند إرسال طلبك تحصل على رمز متابعة وسيتصل بك فريقنا للتأكيد.',
       point2: 'يستغرق الفحص الأولي قرابة 30 دقيقة',
       successTitle: 'تم استلام طلب الموعد',
       successDesc: 'سيتواصل معك فريق العيادة قريباً لتأكيد الموعد.',

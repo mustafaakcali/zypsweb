@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { CalendarCheck, CheckCircle2, Clock } from 'lucide-react';
+import { CheckCircle2, Clock } from 'lucide-react';
 import type { Doctor, Treatment } from '../types/clinic.ts';
 import type { UIStrings } from '../i18n/translations.ts';
 
@@ -147,10 +147,6 @@ export function AppointmentSection({
               {t.appointment.description}
             </p>
             <div className="mt-8 space-y-3 border-t border-slate-200/80 pt-6 text-sm text-slate-700">
-              <div className="flex items-center gap-3">
-                <CalendarCheck className="h-4 w-4 shrink-0 text-[#0B63B6]" />
-                <span>{t.appointment.point1}</span>
-              </div>
               <div className="flex items-center gap-3">
                 <Clock className="h-4 w-4 shrink-0 text-[#0B63B6]" />
                 <span>{t.appointment.point2}</span>
