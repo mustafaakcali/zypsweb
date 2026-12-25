@@ -838,7 +838,7 @@ async function startServer(): Promise<void> {
       id: crypto.randomUUID(),
       title: sanitizeText(req.body?.title, 140),
       category: ALLOWED_TREATMENT_CATEGORIES.has(categoryRaw) ? categoryRaw : 'Koruyucu',
-      duration: sanitizeText(req.body?.duration, 60) || '45 dk',
+      duration: sanitizeText(req.body?.duration, 60),
       shortDescription: sanitizeText(req.body?.shortDescription, 300),
       details: sanitizeText(req.body?.details, 1500),
       order: db.treatments.length + 1,
@@ -866,7 +866,7 @@ async function startServer(): Promise<void> {
       ...existing,
       title: sanitizeText(req.body?.title, 140) || existing.title,
       category: ALLOWED_TREATMENT_CATEGORIES.has(categoryRaw) ? categoryRaw : existing.category,
-      duration: sanitizeText(req.body?.duration, 60) || existing.duration,
+      duration: req.body?.duration !== undefined ? sanitizeText(req.body.duration, 60) : existing.duration,
       shortDescription: sanitizeText(req.body?.shortDescription, 300) || existing.shortDescription,
       details: sanitizeText(req.body?.details, 1500),
     };

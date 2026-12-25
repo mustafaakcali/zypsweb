@@ -1,9 +1,7 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   Calendar,
-  Download,
   FileCode2,
-  FolderArchive,
   Images,
   LogOut,
   Mail,
@@ -22,7 +20,6 @@ import {
 import type {
   Appointment,
   AppointmentStatus,
-  AspNetFileSummary,
   AuditLogEntry,
   ContactMessage,
   Doctor,
@@ -52,8 +49,7 @@ type TabId =
   | 'doctors'
   | 'treatments'
   | 'users'
-  | 'security'
-  | 'aspnet';
+  | 'security';
 
 const TABS: { id: TabId; label: string; icon: typeof Calendar; adminOnly?: boolean }[] = [
   { id: 'appointments', label: 'Randevular', icon: Calendar },
@@ -64,7 +60,6 @@ const TABS: { id: TabId; label: string; icon: typeof Calendar; adminOnly?: boole
   { id: 'treatments', label: 'Uygulamalar', icon: FileCode2, adminOnly: true },
   { id: 'users', label: 'Kullanıcılar', icon: Users, adminOnly: true },
   { id: 'security', label: 'Güvenlik', icon: Shield, adminOnly: true },
-  { id: 'aspnet', label: 'ASP.NET 4.8 (IIS)', icon: FolderArchive, adminOnly: true },
 ];
 
 export function AdminPanel({
@@ -92,10 +87,6 @@ export function AdminPanel({
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [users, setUsers] = useState<PanelUserSummary[]>([]);
   const [usingEnvOverride, setUsingEnvOverride] = useState(false);
-  const [aspnetFiles, setAspnetFiles] = useState<AspNetFileSummary[]>([]);
-  const [downloadingZip, setDownloadingZip] = useState(false);
-  const [selectedAspNetPath, setSelectedAspNetPath] = useState<string | null>(null);
-  const [selectedAspNetContent, setSelectedAspNetContent] = useState('');
 
   const isAdmin = effectiveRole === 'admin';
   const visibleTabs = isAdmin ? TABS : TABS.filter((tab) => !tab.adminOnly);
@@ -108,16 +99,15 @@ export function AdminPanel({
     bio: '',
     photoUrl: '',
   });
+  const [editingTreatmentId, setEditingTreatmentId] = useState<string | null>(null);
   const [newTreatment, setNewTreatment] = useState<{
     title: string;
     category: Treatment['category'];
-    duration: string;
     shortDescription: string;
     details: string;
   }>({
     title: '',
     category: 'Estetik',
-    duration: '45 dk',
     shortDescription: '',
     details: '',
   });
@@ -194,67 +184,6 @@ export function AdminPanel({
   useEffect(() => {
     fetchDashboard();
   }, [token]);
-
-  useEffect(() => {
-    if (!isAdmin || activeTab !== 'aspnet' || aspnetFiles.length > 0) return;
-    fetch('/api/admin/aspnet-files', {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.files) {
-          setAspnetFiles(data.files);
-        }
-      })
-      .catch(() => {
-        flash('err', 'ASP.NET 4.8 dosya listesi yüklenemedi.');
-      });
-  }, [activeTab, isAdmin, token, aspnetFiles.length]);
-
-  const handlePreviewAspNetFile = async (filePath: string) => {
-    setSelectedAspNetPath(filePath);
-    setSelectedAspNetContent('Yükleniyor...');
-    try {
-      const res = await fetch(`/api/admin/aspnet-file?path=${encodeURIComponent(filePath)}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) {
-        setSelectedAspNetContent('Dosya içeriği alınamadı.');
-        return;
-      }
-      const data = await res.json();
-      setSelectedAspNetContent(data.content || '');
-    } catch {
-      setSelectedAspNetContent('Bağlantı hatası oluştu.');
-    }
-  };
-
-  const handleDownloadAspNetZip = async () => {
-    setDownloadingZip(true);
-    try {
-      const res = await fetch('/api/admin/export-aspnet', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) {
-        flash('err', 'ZIP paketi oluşturulamadı.');
-        return;
-      }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'ziyapasa-aspnet48-data-iis.zip';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      flash('ok', 'ASP.NET 4.8 (data/ klasörlü) ZIP paketi indirildi.');
-    } catch {
-      flash('err', 'İndirme sırasında hata oluştu.');
-    } finally {
-      setDownloadingZip(false);
-    }
-  };
 
   const handleUploadImage = async (
     file: File,
@@ -481,29 +410,59 @@ export function AdminPanel({
     }
   };
 
-  const handleAddTreatment = async (e: FormEvent) => {
+  const resetTreatmentForm = () => {
+    setEditingTreatmentId(null);
+    setNewTreatment({
+      title: '',
+      category: 'Estetik',
+      shortDescription: '',
+      details: '',
+    });
+  };
+
+  const handleStartEditTreatment = (tr: Treatment) => {
+    setEditingTreatmentId(tr.id);
+    setNewTreatment({
+      title: tr.title,
+      category: tr.category,
+      shortDescription: tr.shortDescription,
+      details: tr.details || '',
+    });
+  };
+
+  const handleSaveTreatment = async (e: FormEvent) => {
     e.preventDefault();
     try {
-      const res = await fetch('/api/admin/treatments', {
-        method: 'POST',
+      const isEditing = Boolean(editingTreatmentId);
+      const endpoint = isEditing
+        ? `/api/admin/treatments/${encodeURIComponent(editingTreatmentId as string)}`
+        : '/api/admin/treatments';
+      const method = isEditing ? 'PUT' : 'POST';
+      const res = await fetch(endpoint, {
+        method,
         headers: authHeaders,
-        body: JSON.stringify(newTreatment),
+        body: JSON.stringify({
+          title: newTreatment.title,
+          category: newTreatment.category,
+          shortDescription: newTreatment.shortDescription,
+          details: newTreatment.details,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
-        flash('err', data?.error || 'Uygulama eklenemedi.');
+        flash('err', data?.error || (isEditing ? 'Uygulama güncellenemedi.' : 'Uygulama eklenemedi.'));
         return;
       }
-      setTreatments((prev) => [...prev, data.treatment]);
-      setNewTreatment({
-        title: '',
-        category: 'Estetik',
-        duration: '45 dk',
-        shortDescription: '',
-        details: '',
-      });
+      if (isEditing) {
+        setTreatments((prev) =>
+          prev.map((t) => (t.id === editingTreatmentId ? data.treatment : t))
+        );
+      } else {
+        setTreatments((prev) => [...prev, data.treatment]);
+      }
+      resetTreatmentForm();
       onSiteContentUpdated();
-      flash('ok', 'Yeni uygulama eklendi.');
+      flash('ok', isEditing ? 'Uygulama bilgileri güncellendi.' : 'Yeni uygulama eklendi.');
     } catch {
       flash('err', 'Bağlantı hatası.');
     }
@@ -517,6 +476,9 @@ export function AdminPanel({
       });
       if (res.ok) {
         setTreatments((prev) => prev.filter((t) => t.id !== id));
+        if (editingTreatmentId === id) {
+          resetTreatmentForm();
+        }
         onSiteContentUpdated();
         flash('ok', 'Uygulama silindi.');
       }
@@ -1179,30 +1141,63 @@ export function AdminPanel({
                     Mevcut Uygulamalar ({treatments.length})
                   </h2>
                   <div className="mt-4 divide-y divide-slate-200 border-t border-b border-slate-200">
-                    {treatments.map((tr) => (
-                      <div key={tr.id} className="flex flex-wrap items-center justify-between gap-4 py-4">
-                        <div>
-                          <p className="font-semibold text-[#0C2340]">{tr.title}</p>
-                          <p className="text-xs text-slate-600">
-                            {tr.category} · {tr.duration}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteTreatment(tr.id)}
-                          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-red-200 px-3 text-xs font-semibold text-red-700 hover:bg-red-50"
+                    {treatments.map((tr) => {
+                      const isEditing = editingTreatmentId === tr.id;
+                      return (
+                        <div
+                          key={tr.id}
+                          className={`flex flex-wrap items-center justify-between gap-4 py-4 ${
+                            isEditing ? 'rounded-lg bg-[#E6F1FB]/60 px-3' : ''
+                          }`}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          <span>Sil</span>
-                        </button>
-                      </div>
-                    ))}
+                          <div>
+                            <p className="font-semibold text-[#0C2340]">{tr.title}</p>
+                            <p className="text-xs text-slate-600">{tr.category}</p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleStartEditTreatment(tr)}
+                              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#0B63B6]/30 bg-white px-3 text-xs font-semibold text-[#0B63B6] hover:bg-[#E6F1FB]"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                              <span>Düzenle</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteTreatment(tr.id)}
+                              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-red-200 px-3 text-xs font-semibold text-red-700 hover:bg-red-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              <span>Sil</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
 
-                <form onSubmit={handleAddTreatment} className="space-y-4 rounded-xl border border-slate-200 bg-[#F8FAFC] p-5">
-                  <h3 className="font-display text-base font-bold text-[#0C2340]">Yeni Uygulama Ekle</h3>
-                  <div className="grid gap-4 sm:grid-cols-3">
+                <form
+                  onSubmit={handleSaveTreatment}
+                  className="space-y-4 rounded-xl border border-slate-200 bg-[#F8FAFC] p-5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-display text-base font-bold text-[#0C2340]">
+                      {editingTreatmentId ? 'Uygulamayı Düzenle' : 'Yeni Uygulama Ekle'}
+                    </h3>
+                    {editingTreatmentId && (
+                      <button
+                        type="button"
+                        onClick={resetTreatmentForm}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        <span>İptal</span>
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
                     <input
                       required
                       type="text"
@@ -1226,13 +1221,6 @@ export function AdminPanel({
                       <option value="Ortodonti">Ortodonti</option>
                       <option value="Koruyucu">Koruyucu</option>
                     </select>
-                    <input
-                      type="text"
-                      placeholder="Süre (Örn. 45 dk)"
-                      value={newTreatment.duration}
-                      onChange={(e) => setNewTreatment({ ...newTreatment, duration: e.target.value })}
-                      className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm"
-                    />
                   </div>
                   <input
                     required
@@ -1255,8 +1243,17 @@ export function AdminPanel({
                     type="submit"
                     className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0B63B6] px-5 text-sm font-semibold text-white hover:bg-[#094F94]"
                   >
-                    <Plus className="h-4 w-4" />
-                    <span>Uygulamayı Ekle</span>
+                    {editingTreatmentId ? (
+                      <>
+                        <Save className="h-4 w-4" />
+                        <span>Düzenle ve Kaydet</span>
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="h-4 w-4" />
+                        <span>Uygulamayı Ekle</span>
+                      </>
+                    )}
                   </button>
                 </form>
               </div>
@@ -1465,83 +1462,6 @@ export function AdminPanel({
                       </table>
                     </div>
                   )}
-                </div>
-              </div>
-            )}
-
-            {/* ASP.NET 4.8 (IIS / data/ klasörlü) */}
-            {isAdmin && activeTab === 'aspnet' && (
-              <div className="space-y-6">
-                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
-                  <div>
-                    <h2 className="font-display text-lg font-bold text-[#0C2340]">
-                      ASP.NET Framework 4.8 (IIS / Plesk) Paketi
-                    </h2>
-                    <p className="mt-1 max-w-2xl text-sm text-slate-600">
-                      SQL Server gerektirmez. Tüm site ayarları, hekimler, uygulamalar, randevular, mesajlar ve yüklenen görseller{' '}
-                      <strong className="font-semibold text-[#0C2340]">data/</strong> klasöründe saklanır. Plesk üzerinde{' '}
-                      <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">data/</code> klasörüne yazma (Modify) izni vermeniz yeterlidir.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={downloadingZip}
-                    onClick={handleDownloadAspNetZip}
-                    className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0B63B6] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#094F94] disabled:opacity-60"
-                  >
-                    <Download className="h-4 w-4" />
-                    {downloadingZip ? 'Hazırlanıyor...' : 'ZIP Paketini İndir'}
-                  </button>
-                </div>
-
-                <div className="grid gap-5 lg:grid-cols-12">
-                  <div className="space-y-1.5 lg:col-span-5">
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      Paket Dosyaları ({aspnetFiles.length})
-                    </p>
-                    <div className="max-h-[460px] divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">
-                      {aspnetFiles.map((file) => {
-                        const active = selectedAspNetPath === file.path;
-                        return (
-                          <button
-                            key={file.path}
-                            type="button"
-                            onClick={() => handlePreviewAspNetFile(file.path)}
-                            className={`w-full px-3.5 py-2.5 text-left transition-colors ${
-                              active ? 'bg-[#E6F1FB]' : 'hover:bg-slate-50'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="truncate font-mono text-xs font-semibold text-[#0C2340]">
-                                {file.path}
-                              </span>
-                              <span className="shrink-0 text-[11px] font-medium text-[#0B63B6]">
-                                {file.category}
-                              </span>
-                            </div>
-                            <p className="mt-0.5 text-xs text-slate-500">{file.description}</p>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="lg:col-span-7">
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      {selectedAspNetPath ? selectedAspNetPath : 'Önizleme'}
-                    </p>
-                    <div className="h-[460px] overflow-auto rounded-xl border border-slate-200 bg-slate-950 p-4">
-                      {selectedAspNetPath ? (
-                        <pre className="whitespace-pre font-mono text-xs leading-relaxed text-slate-100">
-                          {selectedAspNetContent}
-                        </pre>
-                      ) : (
-                        <p className="text-sm text-slate-400">
-                          İçeriğini incelemek için soldaki listeden bir dosya seçin veya sağ üstteki butonla ZIP paketini indirin.
-                        </p>
-                      )}
-                    </div>
-                  </div>
                 </div>
               </div>
             )}

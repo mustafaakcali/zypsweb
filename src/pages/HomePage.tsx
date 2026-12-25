@@ -88,8 +88,7 @@ export function HomePage({
               >
                 <div>
                   <p className="text-xs font-medium text-slate-500">
-                    {t.treatments.categories[treatment.category]} <span aria-hidden="true">·</span>{' '}
-                    {treatment.duration}
+                    {t.treatments.categories[treatment.category]}
                   </p>
                   <h3 className="font-display mt-2.5 text-lg font-bold text-[#0C2340]">
                     {String(idx + 1).padStart(2, '0')}. {treatment.title}

@@ -47,7 +47,7 @@
                     <ItemTemplate>
                         <article class="card">
                             <div>
-                                <p class="card-meta"><%# SecurityHelper.Encode(Eval("category")) %> · <%# SecurityHelper.Encode(Eval("duration")) %></p>
+                                <p class="card-meta"><%# SecurityHelper.Encode(Eval("category")) %></p>
                                 <h3><%# SecurityHelper.Encode(Eval("title")) %></h3>
                                 <p><%# SecurityHelper.Encode(Eval("shortDescription")) %></p>
                             </div>

@@ -83,6 +83,8 @@ public partial class AdminPanelPage : System.Web.UI.Page
 
         btnSaveDoctor.Text = string.IsNullOrEmpty(hfEditingDoctorId.Value) ? "Hekimi Ekle" : "Düzenle ve Kaydet";
         btnCancelEditDoc.Visible = !string.IsNullOrEmpty(hfEditingDoctorId.Value);
+        btnSaveTreatment.Text = string.IsNullOrEmpty(hfEditingTreatmentId.Value) ? "Uygulamayı Ekle" : "Düzenle ve Kaydet";
+        btnCancelEditTr.Visible = !string.IsNullOrEmpty(hfEditingTreatmentId.Value);
 
         if (pnlAppointments.Visible)
         {
@@ -400,21 +402,46 @@ public partial class AdminPanelPage : System.Web.UI.Page
     protected void rptTreatments_ItemCommand(object source, RepeaterCommandEventArgs e)
     {
         if (!IsAdmin || !VerifyCsrf()) return;
-        if (e.CommandName != "DeleteTr") return;
         string id = Convert.ToString(e.CommandArgument ?? "");
         ClinicDatabase db = ClinicStore.Load();
-        Treatment tr = db.treatments.FirstOrDefault(delegate(Treatment t) { return t.id == id; });
-        if (tr != null)
+
+        if (e.CommandName == "EditTr")
         {
-            db.treatments.Remove(tr);
-            ClinicStore.AppendAuditLog(db, "UYGULAMA_SILME", CurrentUserEmail, tr.title, SecurityHelper.GetClientIp());
-            ClinicStore.Save(db);
-            ShowNotice("Uygulama silindi.", false);
+            Treatment existing = db.treatments.FirstOrDefault(delegate(Treatment t) { return t.id == id; });
+            if (existing != null)
+            {
+                hfEditingTreatmentId.Value = existing.id;
+                txtTrTitle.Text = existing.title;
+                txtTrCategory.Text = existing.category;
+                txtTrShort.Text = existing.shortDescription;
+                txtTrDetails.Text = existing.details;
+            }
+            ApplyTabVisibility(db);
+            return;
         }
-        ApplyTabVisibility(db);
+
+        if (e.CommandName == "DeleteTr")
+        {
+            Treatment tr = db.treatments.FirstOrDefault(delegate(Treatment t) { return t.id == id; });
+            if (tr != null)
+            {
+                db.treatments.Remove(tr);
+                if (hfEditingTreatmentId.Value == id) ResetTreatmentForm();
+                ClinicStore.AppendAuditLog(db, "UYGULAMA_SILME", CurrentUserEmail, tr.title, SecurityHelper.GetClientIp());
+                ClinicStore.Save(db);
+                ShowNotice("Uygulama silindi.", false);
+            }
+            ApplyTabVisibility(db);
+        }
     }
 
-    protected void btnAddTreatment_Click(object sender, EventArgs e)
+    protected void btnCancelEditTr_Click(object sender, EventArgs e)
+    {
+        ResetTreatmentForm();
+        ApplyTabVisibility(ClinicStore.Load());
+    }
+
+    protected void btnSaveTreatment_Click(object sender, EventArgs e)
     {
         if (!IsAdmin || !VerifyCsrf()) return;
         string title = SecurityHelper.SanitizeText(txtTrTitle.Text, 140);
@@ -424,25 +451,52 @@ public partial class AdminPanelPage : System.Web.UI.Page
             ApplyTabVisibility(ClinicStore.Load());
             return;
         }
-        ClinicDatabase db = ClinicStore.Load();
-        int nextOrder = db.treatments.Count > 0 ? db.treatments.Max(delegate(Treatment t) { return t.order; }) + 1 : 1;
-        Treatment tr = new Treatment();
-        tr.id = Guid.NewGuid().ToString("D");
-        tr.title = title;
-        tr.category = SecurityHelper.SanitizeText(txtTrCategory.Text, 60);
-        tr.duration = SecurityHelper.SanitizeText(txtTrDuration.Text, 60);
-        tr.shortDescription = SecurityHelper.SanitizeText(txtTrShort.Text, 300);
-        tr.details = SecurityHelper.SanitizeText(txtTrDetails.Text, 1200);
-        tr.order = nextOrder;
-        db.treatments.Add(tr);
-        ClinicStore.AppendAuditLog(db, "UYGULAMA_EKLEME", CurrentUserEmail, title, SecurityHelper.GetClientIp());
-        ClinicStore.Save(db);
 
+        ClinicDatabase db = ClinicStore.Load();
+        string editingId = hfEditingTreatmentId.Value;
+
+        if (!string.IsNullOrEmpty(editingId))
+        {
+            Treatment existing = db.treatments.FirstOrDefault(delegate(Treatment t) { return t.id == editingId; });
+            if (existing != null)
+            {
+                existing.title = title;
+                existing.category = SecurityHelper.SanitizeText(txtTrCategory.Text, 60);
+                existing.shortDescription = SecurityHelper.SanitizeText(txtTrShort.Text, 300);
+                existing.details = SecurityHelper.SanitizeText(txtTrDetails.Text, 1200);
+                ClinicStore.AppendAuditLog(db, "UYGULAMA_GUNCELLEME", CurrentUserEmail, title, SecurityHelper.GetClientIp());
+                ClinicStore.Save(db);
+                ShowNotice("Uygulama bilgileri güncellendi.", false);
+            }
+        }
+        else
+        {
+            int nextOrder = db.treatments.Count > 0 ? db.treatments.Max(delegate(Treatment t) { return t.order; }) + 1 : 1;
+            Treatment tr = new Treatment();
+            tr.id = Guid.NewGuid().ToString("D");
+            tr.title = title;
+            tr.category = SecurityHelper.SanitizeText(txtTrCategory.Text, 60);
+            tr.duration = "";
+            tr.shortDescription = SecurityHelper.SanitizeText(txtTrShort.Text, 300);
+            tr.details = SecurityHelper.SanitizeText(txtTrDetails.Text, 1200);
+            tr.order = nextOrder;
+            db.treatments.Add(tr);
+            ClinicStore.AppendAuditLog(db, "UYGULAMA_EKLEME", CurrentUserEmail, title, SecurityHelper.GetClientIp());
+            ClinicStore.Save(db);
+            ShowNotice("Uygulama eklendi.", false);
+        }
+
+        ResetTreatmentForm();
+        ApplyTabVisibility(db);
+    }
+
+    private void ResetTreatmentForm()
+    {
+        hfEditingTreatmentId.Value = "";
         txtTrTitle.Text = "";
+        txtTrCategory.Text = "Estetik";
         txtTrShort.Text = "";
         txtTrDetails.Text = "";
-        ShowNotice("Uygulama eklendi.", false);
-        ApplyTabVisibility(db);
     }
 
     protected void btnAddUser_Click(object sender, EventArgs e)

@@ -7,6 +7,7 @@
             <asp:HiddenField ID="hfActiveTab" runat="server" Value="appointments" />
             <asp:HiddenField ID="hfEditingDoctorId" runat="server" Value="" />
             <asp:HiddenField ID="hfEditingDoctorPhoto" runat="server" Value="" />
+            <asp:HiddenField ID="hfEditingTreatmentId" runat="server" Value="" />
 
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
                 <div>
@@ -228,26 +229,33 @@
                 <h2 class="font-display" style="font-size:20px;color:#0C2340;margin-bottom:12px;">Uygulamalar</h2>
                 <asp:Repeater ID="rptTreatments" runat="server" OnItemCommand="rptTreatments_ItemCommand">
                     <ItemTemplate>
-                        <div class="row-item">
+                        <div class='<%# Convert.ToString(Eval("id")) == hfEditingTreatmentId.Value ? "row-item editing" : "row-item" %>'>
                             <div>
                                 <div style="font-weight:700;color:#0C2340;"><%# SecurityHelper.Encode(Eval("title")) %></div>
-                                <div style="font-size:12px;color:#64748B;"><%# SecurityHelper.Encode(Eval("category")) %> · <%# SecurityHelper.Encode(Eval("duration")) %></div>
+                                <div style="font-size:12px;color:#64748B;"><%# SecurityHelper.Encode(Eval("category")) %></div>
                             </div>
-                            <asp:LinkButton runat="server" CssClass="btn-danger" style="display:inline-flex;align-items:center;" CommandName="DeleteTr" CommandArgument='<%# Eval("id") %>'>Sil</asp:LinkButton>
+                            <div style="display:flex;gap:8px;">
+                                <asp:LinkButton runat="server" CssClass="btn-edit" style="display:inline-flex;align-items:center;" CommandName="EditTr" CommandArgument='<%# Eval("id") %>'>Düzenle</asp:LinkButton>
+                                <asp:LinkButton runat="server" CssClass="btn-danger" style="display:inline-flex;align-items:center;" CommandName="DeleteTr" CommandArgument='<%# Eval("id") %>'>Sil</asp:LinkButton>
+                            </div>
                         </div>
                     </ItemTemplate>
                 </asp:Repeater>
 
                 <div class="sub-form">
-                    <h3 class="font-display" style="font-size:16px;color:#0C2340;margin-bottom:14px;">Yeni Uygulama Ekle</h3>
-                    <div class="form-grid-3">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+                        <h3 class="font-display" style="font-size:16px;color:#0C2340;">
+                            <%= string.IsNullOrEmpty(hfEditingTreatmentId.Value) ? "Yeni Uygulama Ekle" : "Uygulamayı Düzenle" %>
+                        </h3>
+                        <asp:LinkButton ID="btnCancelEditTr" runat="server" CssClass="btn-outline" style="height:32px;font-size:12px;" Visible="false" OnClick="btnCancelEditTr_Click">İptal</asp:LinkButton>
+                    </div>
+                    <div class="form-grid-2">
                         <div class="field"><label>Başlık</label><asp:TextBox ID="txtTrTitle" runat="server" CssClass="input" MaxLength="140" /></div>
                         <div class="field"><label>Kategori</label><asp:TextBox ID="txtTrCategory" runat="server" CssClass="input" MaxLength="60" Text="Estetik" /></div>
-                        <div class="field"><label>Süre</label><asp:TextBox ID="txtTrDuration" runat="server" CssClass="input" MaxLength="60" Text="45 dk" /></div>
                     </div>
                     <div class="field"><label>Kısa Açıklama</label><asp:TextBox ID="txtTrShort" runat="server" CssClass="input" MaxLength="300" /></div>
                     <div class="field"><label>Detay</label><asp:TextBox ID="txtTrDetails" runat="server" CssClass="textarea" TextMode="MultiLine" Rows="2" MaxLength="1200" /></div>
-                    <asp:Button ID="btnAddTreatment" runat="server" Text="Uygulamayı Ekle" CssClass="btn-dark" OnClick="btnAddTreatment_Click" />
+                    <asp:Button ID="btnSaveTreatment" runat="server" CssClass="btn-dark" OnClick="btnSaveTreatment_Click" />
                 </div>
             </asp:Panel>
 
