@@ -191,8 +191,18 @@ function buildSanitizedClinicDbJson(): { json: string; uploadFiles: string[] } {
     if (HERO_IMAGE_REWRITES[trimmed]) return HERO_IMAGE_REWRITES[trimmed];
     if (trimmed.startsWith('/api/uploads/')) {
       const fileName = path.basename(trimmed.slice('/api/uploads/'.length));
+      if (!/^[a-f0-9-]{36}\.(jpg|png|webp)$/.test(fileName)) {
+        return '';
+      }
       const candidate = resolveSafeChild(UPLOADS_ROOT, fileName);
-      if (candidate && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+      const existsOnDisk = Boolean(candidate && fs.existsSync(candidate) && fs.statSync(candidate).isFile());
+      const existsInDb = Boolean(
+        live.uploads &&
+          Object.prototype.hasOwnProperty.call(live.uploads, fileName) &&
+          typeof live.uploads[fileName] === 'string' &&
+          live.uploads[fileName].length > 0
+      );
+      if (existsOnDisk || existsInDb) {
         uploadFiles.add(fileName);
         return `~/Uploads.ashx?f=${fileName}`;
       }
@@ -303,12 +313,20 @@ export async function buildAspNetZipBuffer(): Promise<Buffer> {
     zip.file(rel, fs.readFileSync(abs));
   }
 
-  // Ensure data/uploads folder exists in ZIP and copy referenced live uploads if present
+  // Ensure data/uploads folder exists in ZIP and copy referenced live uploads (from disk or clinic-db.json backup)
+  const live: ClinicDatabase = loadDatabase();
   zip.folder('data/uploads');
   for (const fileName of uploadFiles) {
     const abs = resolveSafeChild(UPLOADS_ROOT, fileName);
     if (abs && fs.existsSync(abs) && fs.statSync(abs).isFile()) {
       zip.file(`data/uploads/${fileName}`, fs.readFileSync(abs));
+    } else if (
+      live.uploads &&
+      Object.prototype.hasOwnProperty.call(live.uploads, fileName) &&
+      typeof live.uploads[fileName] === 'string' &&
+      live.uploads[fileName].length > 0
+    ) {
+      zip.file(`data/uploads/${fileName}`, Buffer.from(live.uploads[fileName], 'base64'));
     }
   }
 

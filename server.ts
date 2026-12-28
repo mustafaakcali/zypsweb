@@ -179,7 +179,7 @@ async function startServer(): Promise<void> {
 
   app.use(express.json({ limit: '3mb' }));
 
-  // Serve validated uploaded images safely
+  // Serve validated uploaded images safely (restoring from clinic-db.json if disk cache was cleared)
   app.get('/api/uploads/:filename', (req, res) => {
     const filename = req.params.filename;
     if (!/^[a-f0-9-]{36}\.(jpg|png|webp)$/.test(filename)) {
@@ -187,12 +187,44 @@ async function startServer(): Promise<void> {
       return;
     }
     const resolved = resolveSafeChildPath(UPLOADS_DIR, filename);
-    if (!resolved || !fs.existsSync(resolved)) {
+    if (!resolved) {
       res.status(404).end();
       return;
     }
     const ext = path.extname(filename).slice(1);
     const mime = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
+
+    if (!fs.existsSync(resolved)) {
+      const db = loadDatabase();
+      const encoded =
+        db.uploads && Object.prototype.hasOwnProperty.call(db.uploads, filename)
+          ? db.uploads[filename]
+          : undefined;
+      if (typeof encoded !== 'string' || !encoded) {
+        res.status(404).end();
+        return;
+      }
+      const buffer = Buffer.from(encoded, 'base64');
+      const detectedExt = detectImageExtensionByMagicBytes(buffer);
+      if (!detectedExt || buffer.length === 0 || buffer.length > 2 * 1024 * 1024 || detectedExt !== ext) {
+        res.status(404).end();
+        return;
+      }
+      try {
+        if (!fs.existsSync(UPLOADS_DIR)) {
+          fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+        }
+        fs.writeFileSync(resolved, buffer);
+      } catch {
+        // Best-effort disk restore; image is still served directly from clinic-db.json
+      }
+      res.setHeader('Content-Type', mime);
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.end(buffer);
+      return;
+    }
+
     res.setHeader('Content-Type', mime);
     res.setHeader('Cache-Control', 'public, max-age=86400');
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -954,8 +986,19 @@ async function startServer(): Promise<void> {
       res.status(400).json({ error: 'Geçersiz dosya yolu.' });
       return;
     }
-    fs.writeFileSync(targetPath, buffer);
     const db = loadDatabase();
+    if (!db.uploads || typeof db.uploads !== 'object' || Array.isArray(db.uploads)) {
+      db.uploads = {};
+    }
+    db.uploads[filename] = buffer.toString('base64');
+    try {
+      if (!fs.existsSync(UPLOADS_DIR)) {
+        fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+      }
+      fs.writeFileSync(targetPath, buffer);
+    } catch {
+      // File bytes remain persisted inside data/clinic-db.json
+    }
     appendAuditLog(db, 'GORSEL_YUKLEME', req.adminEmail ?? 'admin', filename, getClientIp(req.headers, req.socket.remoteAddress));
     saveDatabase(db);
     res.status(201).json({ url: `/api/uploads/${filename}` });

@@ -22,6 +22,8 @@ export interface UIStrings {
     closeMenu: string;
     mainMenuLabel: string;
     languageLabel: string;
+    darkModeLabel: string;
+    lightModeLabel: string;
   };
   stats: {
     patientsServed: string;
@@ -212,6 +214,8 @@ export const UI_STRINGS: Record<Language, UIStrings> = {
       closeMenu: 'Menüyü kapat',
       mainMenuLabel: 'Ana menü',
       languageLabel: 'Dil seçimi',
+      darkModeLabel: 'Karanlık mod',
+      lightModeLabel: 'Aydınlık mod',
     },
     stats: {
       patientsServed: 'Tedavi edilen hasta',
@@ -416,6 +420,8 @@ export const UI_STRINGS: Record<Language, UIStrings> = {
       closeMenu: 'Close menu',
       mainMenuLabel: 'Main menu',
       languageLabel: 'Select language',
+      darkModeLabel: 'Dark mode',
+      lightModeLabel: 'Light mode',
     },
     stats: {
       patientsServed: 'Patients treated',
@@ -619,6 +625,8 @@ export const UI_STRINGS: Record<Language, UIStrings> = {
       closeMenu: 'Menü schließen',
       mainMenuLabel: 'Hauptmenü',
       languageLabel: 'Sprache wählen',
+      darkModeLabel: 'Dunkelmodus',
+      lightModeLabel: 'Hellmodus',
     },
     stats: {
       patientsServed: 'Behandelte Patienten',
@@ -824,6 +832,8 @@ export const UI_STRINGS: Record<Language, UIStrings> = {
       closeMenu: 'إغلاق القائمة',
       mainMenuLabel: 'القائمة الرئيسية',
       languageLabel: 'اختيار اللغة',
+      darkModeLabel: 'الوضع الداكن',
+      lightModeLabel: 'الوضع الفاتح',
     },
     stats: {
       patientsServed: 'مريض تم علاجه',

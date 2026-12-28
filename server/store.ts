@@ -185,6 +185,7 @@ function createInitialDatabase(): ClinicDatabase {
     auditLogs: [],
     adminUser: null,
     users: [],
+    uploads: {},
   };
 }
 
@@ -212,6 +213,9 @@ export function loadDatabase(): ClinicDatabase {
     const parsed = JSON.parse(raw) as ClinicDatabase;
     if (!Array.isArray(parsed.users)) {
       parsed.users = [];
+    }
+    if (!parsed.uploads || typeof parsed.uploads !== 'object' || Array.isArray(parsed.uploads)) {
+      parsed.uploads = {};
     }
     cachedDb = parsed;
     return parsed;

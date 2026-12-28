@@ -382,3 +382,39 @@ button, input, select, textarea { font-family: inherit; }
   .grid-3, .grid-2, .form-grid-2 { grid-template-columns: 1fr; }
   .hero-slider { height: 480px; }
 }
+
+/* Theme toggle & Dark mode */
+.theme-toggle {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #0B63B6;
+  font-size: 16px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.theme-toggle:hover { background: #F1F5F9; }
+
+html.dark, html.dark body { background: #0B1220; color: #E2E8F0; color-scheme: dark; }
+html.dark .site-header { background: rgba(17, 28, 46, 0.96); border-bottom-color: #24344D; }
+html.dark .brand-logo { filter: brightness(0) invert(0.95); }
+html.dark .main-nav a { color: #CBD5E1; }
+html.dark .main-nav a:hover, html.dark .main-nav a.active { background: rgba(59, 130, 246, 0.18); color: #60A5FA; }
+html.dark .lang-select, html.dark .theme-toggle { background: #111C2E; border-color: #2D405C; color: #E2E8F0; }
+html.dark .theme-toggle { color: #FBBF24; }
+html.dark .section-white, html.dark .card, html.dark .doctor-card, html.dark .panel-card, html.dark .auth-box, html.dark .admin-tabs { background: #111C2E; border-color: #24344D; }
+html.dark .section-soft, html.dark .kvkk-box, html.dark .hours-box, html.dark .sub-form, html.dark .doctor-photo { background: #152238; border-color: #24344D; }
+html.dark .kvkk-list li { background: #111C2E; border-color: #24344D; color: #CBD5E1; }
+html.dark .section-title, html.dark .card h2, html.dark .card h3, html.dark .doctor-body h2, html.dark .doctor-body h3, html.dark h1, html.dark h2, html.dark h3 { color: #F1F5F9; }
+html.dark .page-subtitle, html.dark .card p, html.dark .doctor-bio, html.dark .field label { color: #94A3B8; }
+html.dark .kicker, html.dark .text-link, html.dark .card-meta { color: #60A5FA; }
+html.dark .input, html.dark .select, html.dark .textarea { background: #0E1726; border-color: #2D405C; color: #F1F5F9; }
+html.dark .btn-outline, html.dark .btn-edit { background: #111C2E; border-color: #2D405C; color: #E2E8F0; }
+html.dark .section-header, html.dark .row-item, html.dark .admin-table th, html.dark .admin-table td { border-color: #24344D; }
+html.dark .site-footer { background: #070D18; border-top-color: #1E2D44; }
+

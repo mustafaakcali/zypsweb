@@ -147,6 +147,7 @@ export interface ClinicDatabase {
   auditLogs: AuditLogEntry[];
   adminUser: AdminUserRecord | null;
   users?: PanelUserRecord[];
+  uploads?: Record<string, string>;
 }
 
 export interface AspNetFileSummary {

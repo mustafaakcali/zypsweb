@@ -65,3 +65,175 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Dark mode theme */
+html.dark {
+  color-scheme: dark;
+  background-color: #0b1220;
+  color: #e2e8f0;
+}
+
+html.dark body {
+  background-color: #0b1220;
+  color: #e2e8f0;
+}
+
+html.dark .bg-white,
+html.dark .bg-white\/95 {
+  background-color: #111c2e;
+}
+
+html.dark .bg-white\/95 {
+  background-color: rgba(17, 28, 46, 0.95);
+}
+
+html.dark .bg-\[\#F8FAFC\],
+html.dark .bg-slate-50 {
+  background-color: #0b1220;
+}
+
+html.dark .bg-\[\#F2F7FC\],
+html.dark .bg-slate-100 {
+  background-color: #152238;
+}
+
+html.dark .bg-slate-200\/70 {
+  background-color: #1a2a44;
+}
+
+html.dark .bg-\[\#E6F1FB\],
+html.dark .bg-\[\#E6F1FB\]\/40,
+html.dark .bg-\[\#E6F1FB\]\/60 {
+  background-color: rgba(59, 130, 246, 0.16);
+}
+
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-100:hover {
+  background-color: #1a2a44;
+}
+
+html.dark .hover\:bg-\[\#E6F1FB\]:hover {
+  background-color: rgba(59, 130, 246, 0.24);
+}
+
+html.dark .text-\[\#0C2340\],
+html.dark .text-\[\#0F172A\],
+html.dark .text-slate-900,
+html.dark .text-slate-800 {
+  color: #f1f5f9;
+}
+
+html.dark .text-slate-700 {
+  color: #cbd5e1;
+}
+
+html.dark .text-slate-600 {
+  color: #94a3b8;
+}
+
+html.dark .text-slate-500 {
+  color: #94a3b8;
+}
+
+html.dark .text-\[\#0B63B6\] {
+  color: #60a5fa;
+}
+
+html.dark .hover\:text-\[\#0C2340\]:hover {
+  color: #f8fafc;
+}
+
+html.dark .hover\:text-\[\#0B63B6\]:hover {
+  color: #93c5fd;
+}
+
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-200\/90,
+html.dark .border-slate-300 {
+  border-color: #24344d;
+}
+
+html.dark .divide-slate-100 > :not(:first-child),
+html.dark .divide-slate-200 > :not(:first-child) {
+  border-color: #24344d;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #0e1726;
+  color: #f1f5f9;
+  border-color: #2d405c;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748b;
+}
+
+html.dark input:disabled,
+html.dark button:disabled.bg-slate-100 {
+  background-color: #162235;
+  color: #64748b;
+  border-color: #24344d;
+}
+
+html.dark .bg-\[\#0B63B6\] {
+  background-color: #1d74d0;
+  color: #ffffff;
+}
+
+html.dark .bg-\[\#0B63B6\]:hover,
+html.dark .hover\:bg-\[\#094F94\]:hover {
+  background-color: #2563eb;
+}
+
+html.dark .bg-\[\#0C2340\] {
+  background-color: #0f1b2d;
+}
+
+html.dark .bg-red-50 {
+  background-color: rgba(127, 29, 29, 0.25);
+}
+
+html.dark .border-red-200 {
+  border-color: rgba(248, 113, 113, 0.4);
+}
+
+html.dark .text-red-700,
+html.dark .text-red-800 {
+  color: #fca5a5;
+}
+
+html.dark .hover\:bg-red-50:hover {
+  background-color: rgba(185, 28, 28, 0.28);
+}
+
+html.dark .border-emerald-200 {
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+html.dark .bg-emerald-50 {
+  background-color: rgba(6, 78, 59, 0.28);
+}
+
+html.dark .text-emerald-800,
+html.dark .text-emerald-700 {
+  color: #6ee7b7;
+}
+
+html.dark header img[src*="ziyapasa_logo_transparent"] {
+  filter: brightness(0) invert(0.95);
+}
+
+html.dark footer {
+  background-color: #070d18;
+  border-top: 1px solid #1e2d44;
+}
+
+html.dark .whatsapp-dark-ring {
+  border-color: #2d405c;
+}
+

@@ -25,6 +25,7 @@ import { AdminLoginModal } from './pages/AdminLoginModal.tsx';
 import { AdminPanel } from './pages/AdminPanel.tsx';
 
 const LANG_STORAGE_KEY = 'mavident_lang';
+const THEME_STORAGE_KEY = 'ziyapasa_theme';
 
 function readInitialLanguage(): Language {
   try {
@@ -38,12 +39,31 @@ function readInitialLanguage(): Language {
   return 'tr';
 }
 
+function readInitialDarkMode(): boolean {
+  let isDark = false;
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'dark') isDark = true;
+    else if (saved === 'light') isDark = false;
+    else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      isDark = true;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  if (typeof document !== 'undefined') {
+    document.documentElement.classList.toggle('dark', isDark);
+  }
+  return isDark;
+}
+
 export default function App() {
   const [siteData, setSiteData] = useState<PublicSitePayload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activePage, setActivePage] = useState<PageId>('home');
   const [loginOpen, setLoginOpen] = useState(false);
   const [lang, setLang] = useState<Language>(readInitialLanguage);
+  const [darkMode, setDarkMode] = useState<boolean>(readInitialDarkMode);
 
   // Admin/user session token held strictly in memory (never localStorage/sessionStorage)
   const [adminToken, setAdminToken] = useState<string | null>(null);
@@ -64,6 +84,15 @@ export default function App() {
       // Ignore storage access errors
     }
   }, [lang]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, darkMode ? 'dark' : 'light');
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [darkMode]);
 
   const loadPublicSite = useCallback(async () => {
     try {
@@ -179,8 +208,10 @@ export default function App() {
         activePage={activePage}
         isAdminAuthenticated={Boolean(adminToken)}
         lang={lang}
+        darkMode={darkMode}
         t={t}
         onChangeLang={setLang}
+        onToggleDarkMode={() => setDarkMode((prev) => !prev)}
         onNavigate={handleNavigate}
         onOpenLogin={() => setLoginOpen(true)}
       />

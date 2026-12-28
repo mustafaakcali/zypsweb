@@ -33,6 +33,7 @@
                         <option value="?lang=de" <%= CurrentLang == "de" ? "selected=\"selected\"" : "" %>>DE</option>
                         <option value="?lang=ar" <%= CurrentLang == "ar" ? "selected=\"selected\"" : "" %>>AR</option>
                     </select>
+                    <button type="button" id="themeToggleBtn" class="theme-toggle" aria-label="Karanlık mod" title="Karanlık mod" onclick="toggleSiteTheme()">☾</button>
                     <a class="btn-login" href="<%= ResolveUrl(Request.IsAuthenticated ? "~/Admin/Panel.aspx" : "~/Admin/Login.aspx") %>">
                         <%= Request.IsAuthenticated ? T("btn_panel") : T("btn_login") %>
                     </a>
@@ -81,5 +82,31 @@
             <span>WhatsApp</span>
         </a>
     </form>
+    <script type="text/javascript">
+        (function () {
+            function applyTheme(isDark) {
+                document.documentElement.classList.toggle('dark', isDark);
+                var btn = document.getElementById('themeToggleBtn');
+                if (btn) {
+                    btn.textContent = isDark ? '☀' : '☾';
+                    btn.title = isDark ? 'Aydınlık mod' : 'Karanlık mod';
+                    btn.setAttribute('aria-label', btn.title);
+                }
+            }
+            var initial = false;
+            try {
+                var saved = localStorage.getItem('ziyapasa_theme');
+                if (saved === 'dark') initial = true;
+                else if (saved === 'light') initial = false;
+                else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) initial = true;
+            } catch (e) { }
+            applyTheme(initial);
+            window.toggleSiteTheme = function () {
+                var next = !document.documentElement.classList.contains('dark');
+                applyTheme(next);
+                try { localStorage.setItem('ziyapasa_theme', next ? 'dark' : 'light'); } catch (e) { }
+            };
+        })();
+    </script>
 </body>
 </html>

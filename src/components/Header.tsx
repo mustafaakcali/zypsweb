@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Globe, Menu, X } from 'lucide-react';
+import { ChevronDown, Globe, Menu, Moon, Sun, X } from 'lucide-react';
 import type { PageId } from '../types/clinic.ts';
 import { LANGUAGE_OPTIONS, type Language, type UIStrings } from '../i18n/translations.ts';
 
@@ -8,8 +8,10 @@ interface HeaderProps {
   activePage: PageId;
   isAdminAuthenticated: boolean;
   lang: Language;
+  darkMode: boolean;
   t: UIStrings;
   onChangeLang: (lang: Language) => void;
+  onToggleDarkMode: () => void;
   onNavigate: (page: PageId) => void;
   onOpenLogin: () => void;
 }
@@ -19,8 +21,10 @@ export function Header({
   activePage,
   isAdminAuthenticated,
   lang,
+  darkMode,
   t,
   onChangeLang,
+  onToggleDarkMode,
   onNavigate,
   onOpenLogin,
 }: HeaderProps) {
@@ -142,6 +146,20 @@ export function Header({
               </ul>
             )}
           </div>
+
+          <button
+            type="button"
+            onClick={onToggleDarkMode}
+            aria-label={darkMode ? t.nav.lightModeLabel : t.nav.darkModeLabel}
+            title={darkMode ? t.nav.lightModeLabel : t.nav.darkModeLabel}
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition-colors hover:border-slate-300 hover:text-[#0C2340]"
+          >
+            {darkMode ? (
+              <Sun className="h-4 w-4 text-amber-400" />
+            ) : (
+              <Moon className="h-4 w-4 text-[#0B63B6]" />
+            )}
+          </button>
 
           <button
             type="button"
