@@ -98,11 +98,24 @@ export interface AuditLogEntry {
   createdAt: string;
 }
 
+export interface SeoSettings {
+  metaTitle: string;
+  metaDescription: string;
+  keywords: string;
+  canonicalUrl: string;
+  ogImageUrl: string;
+  googleVerification: string;
+  allowIndexing: boolean;
+  localArea: string;
+  updatedAt: string;
+}
+
 export interface PublicSitePayload {
   settings: SiteSettings;
   heroSlides: HeroSlide[];
   doctors: Doctor[];
   treatments: Treatment[];
+  seo?: SeoSettings;
 }
 
 export type PanelUserRole = 'admin' | 'user';
@@ -148,6 +161,7 @@ export interface ClinicDatabase {
   adminUser: AdminUserRecord | null;
   users?: PanelUserRecord[];
   uploads?: Record<string, string>;
+  seo?: SeoSettings;
 }
 
 export interface AspNetFileSummary {

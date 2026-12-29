@@ -237,3 +237,15 @@ html.dark .whatsapp-dark-ring {
   border-color: #2d405c;
 }
 
+html.dark .text-\[\#1a0dab\] {
+  color: #8ab4f8;
+}
+
+html.dark .text-amber-700,
+html.dark .text-amber-600 {
+  color: #fbbf24;
+}
+
+html.dark .text-emerald-600 {
+  color: #34d399;
+}

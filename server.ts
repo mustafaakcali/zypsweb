@@ -29,17 +29,181 @@ import {
   verifyPassword,
   verifySessionToken,
 } from './server/security.ts';
-import { appendAuditLog, loadDatabase, saveDatabase, UPLOADS_DIR } from './server/store.ts';
+import {
+  appendAuditLog,
+  createDefaultSeo,
+  loadDatabase,
+  saveDatabase,
+  UPLOADS_DIR,
+} from './server/store.ts';
 import { buildAspNetZipBuffer, getAspNetFileContent, listAspNetFiles } from './server/aspnetPackage.ts';
 import type {
   AppointmentStatus,
+  ClinicDatabase,
   Doctor,
   HeroSlide,
   PanelUserRecord,
   PanelUserRole,
   PanelUserSummary,
+  SeoSettings,
   Treatment,
 } from './src/types/clinic.ts';
+
+function sanitizeCanonicalUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 300) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
+    return parsed.toString().replace(/\/+$/, '');
+  } catch {
+    return '';
+  }
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getSafeBaseUrl(req: Request, seo: SeoSettings): string {
+  if (seo.canonicalUrl) return seo.canonicalUrl;
+  const envUrl = process.env.APP_URL;
+  if (envUrl) {
+    const safeEnv = sanitizeCanonicalUrl(envUrl);
+    if (safeEnv) return safeEnv;
+  }
+  const proto = req.protocol === 'https' ? 'https' : 'http';
+  const rawHost = String(req.get('host') ?? '').trim();
+  const safeHost = /^[a-zA-Z0-9.-]+(:\d{1,5})?$/.test(rawHost) ? rawHost : `localhost:${PORT}`;
+  return `${proto}://${safeHost}`;
+}
+
+function buildDentistJsonLd(db: ClinicDatabase, baseUrl: string, seo: SeoSettings): string {
+  const ogAbs = seo.ogImageUrl
+    ? seo.ogImageUrl.startsWith('/')
+      ? `${baseUrl}${seo.ogImageUrl}`
+      : seo.ogImageUrl
+    : undefined;
+  const ld = {
+    '@context': 'https://schema.org',
+    '@type': 'Dentist',
+    name: db.settings.clinicName,
+    description: seo.metaDescription,
+    url: baseUrl,
+    ...(db.settings.phone ? { telephone: db.settings.phone } : {}),
+    ...(db.settings.email ? { email: db.settings.email } : {}),
+    ...(ogAbs ? { image: ogAbs } : {}),
+    medicalSpecialty: 'Dentistry',
+    ...(seo.localArea ? { areaServed: seo.localArea } : {}),
+    ...(db.settings.address
+      ? {
+          address: {
+            '@type': 'PostalAddress',
+            streetAddress: db.settings.address,
+            addressLocality: seo.localArea ? seo.localArea.split(',')[0].trim() : 'Seyhan',
+            addressRegion: 'Adana',
+            addressCountry: 'TR',
+          },
+        }
+      : {}),
+    ...(db.treatments.length > 0
+      ? {
+          availableService: db.treatments.slice(0, 12).map((tr) => ({
+            '@type': 'MedicalProcedure',
+            name: tr.title,
+            description: tr.shortDescription,
+          })),
+        }
+      : {}),
+  };
+  return JSON.stringify(ld)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026');
+}
+
+function injectSeoIntoHtml(html: string, db: ClinicDatabase, baseUrl: string): string {
+  const seo = db.seo ?? createDefaultSeo();
+  const title = escapeHtmlAttr(seo.metaTitle || db.settings.clinicName);
+  const desc = escapeHtmlAttr(seo.metaDescription || db.settings.tagline);
+  const robots = seo.allowIndexing ? 'index, follow' : 'noindex, nofollow';
+  const siteName = escapeHtmlAttr(db.settings.clinicName);
+  const safeBaseUrl = escapeHtmlAttr(baseUrl);
+  const ogAbs = seo.ogImageUrl
+    ? seo.ogImageUrl.startsWith('/')
+      ? `${baseUrl}${seo.ogImageUrl}`
+      : seo.ogImageUrl
+    : '';
+  const extraTags: string[] = [
+    `<link rel="canonical" href="${safeBaseUrl}/" />`,
+    `<meta property="og:url" content="${safeBaseUrl}/" />`,
+  ];
+  if (seo.keywords) {
+    extraTags.push(`<meta name="keywords" content="${escapeHtmlAttr(seo.keywords)}" />`);
+  }
+  if (seo.googleVerification) {
+    extraTags.push(
+      `<meta name="google-site-verification" content="${escapeHtmlAttr(seo.googleVerification)}" />`
+    );
+  }
+  if (ogAbs) {
+    const safeOg = escapeHtmlAttr(ogAbs);
+    extraTags.push(`<meta property="og:image" content="${safeOg}" />`);
+    extraTags.push(`<meta name="twitter:image" content="${safeOg}" />`);
+  }
+  const jsonLd = buildDentistJsonLd(db, baseUrl, seo);
+
+  return html
+    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${title}</title>`)
+    .replace(
+      /<meta\s+name="description"[\s\S]*?\/>/i,
+      `<meta name="description" content="${desc}" />`
+    )
+    .replace(
+      /<meta\s+name="robots"[\s\S]*?\/>/i,
+      `<meta name="robots" content="${robots}" />`
+    )
+    .replace(
+      /<meta\s+property="og:title"[\s\S]*?\/>/i,
+      `<meta property="og:title" content="${title}" />`
+    )
+    .replace(
+      /<meta\s+property="og:description"[\s\S]*?\/>/i,
+      `<meta property="og:description" content="${desc}" />`
+    )
+    .replace(
+      /<meta\s+property="og:site_name"[\s\S]*?\/>/i,
+      `<meta property="og:site_name" content="${siteName}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:title"[\s\S]*?\/>/i,
+      `<meta name="twitter:title" content="${title}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:description"[\s\S]*?\/>/i,
+      `<meta name="twitter:description" content="${desc}" />`
+    )
+    .replace(
+      /<script id="clinic-jsonld" type="application\/ld\+json">[\s\S]*?<\/script>/i,
+      `<script id="clinic-jsonld" type="application/ld+json">${jsonLd}</script>`
+    )
+    .replace('</head>', `    ${extraTags.join('\n    ')}\n  </head>`);
+}
 
 const PORT = 3000;
 const ALLOWED_TREATMENT_CATEGORIES = new Set<Treatment['category']>([
@@ -239,7 +403,54 @@ async function startServer(): Promise<void> {
       heroSlides: [...db.heroSlides].sort((a, b) => a.order - b.order),
       doctors: [...db.doctors].sort((a, b) => a.order - b.order),
       treatments: [...db.treatments].sort((a, b) => a.order - b.order),
+      seo: db.seo ?? createDefaultSeo(),
     });
+  });
+
+  // Dynamic robots.txt for search engines
+  app.get('/robots.txt', (req, res) => {
+    const db = loadDatabase();
+    const seo = db.seo ?? createDefaultSeo();
+    const baseUrl = getSafeBaseUrl(req, seo);
+    const lines = seo.allowIndexing
+      ? [
+          'User-agent: *',
+          'Allow: /',
+          'Disallow: /api/admin/',
+          'Disallow: /api/auth/',
+          `Sitemap: ${baseUrl}/sitemap.xml`,
+        ]
+      : ['User-agent: *', 'Disallow: /'];
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.send(lines.join('\n'));
+  });
+
+  // Dynamic sitemap.xml for Google Search Console
+  app.get('/sitemap.xml', (req, res) => {
+    const db = loadDatabase();
+    const seo = db.seo ?? createDefaultSeo();
+    const baseUrl = getSafeBaseUrl(req, seo);
+    const lastMod = (seo.updatedAt || db.settings.updatedAt || new Date().toISOString()).slice(0, 10);
+    const entries = [
+      { loc: `${baseUrl}/`, priority: '1.0', changefreq: 'weekly' },
+      { loc: `${baseUrl}/#kurumsal`, priority: '0.8', changefreq: 'monthly' },
+      { loc: `${baseUrl}/#hekimlerimiz`, priority: '0.9', changefreq: 'monthly' },
+      { loc: `${baseUrl}/#uygulamalar`, priority: '0.9', changefreq: 'weekly' },
+      { loc: `${baseUrl}/#iletisim`, priority: '0.8', changefreq: 'monthly' },
+    ];
+    const xml = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      ...entries.map(
+        (item) =>
+          `  <url><loc>${escapeXml(item.loc)}</loc><lastmod>${escapeXml(lastMod)}</lastmod><changefreq>${item.changefreq}</changefreq><priority>${item.priority}</priority></url>`
+      ),
+      '</urlset>',
+    ].join('\n');
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.send(xml);
   });
 
   // Public appointment slots availability for a doctor+date
@@ -564,6 +775,7 @@ async function startServer(): Promise<void> {
       contactMessages: db.contactMessages,
       auditLogs: db.auditLogs.slice(0, 60),
       users: listAllPanelUsers(db),
+      seo: db.seo ?? createDefaultSeo(),
       adminEmail: db.adminUser?.email ?? getEnvAdminCredentials()?.email ?? '',
       usingEnvOverride: Boolean(getEnvAdminCredentials()),
     });
@@ -761,6 +973,54 @@ async function startServer(): Promise<void> {
     );
     saveDatabase(db);
     res.json({ settings: db.settings });
+  });
+
+  app.put('/api/admin/seo', requireAdmin, (req: AuthedRequest, res) => {
+    const db = loadDatabase();
+    const current = db.seo ?? createDefaultSeo();
+    const body = req.body ?? {};
+    const rawCanonical = typeof body.canonicalUrl === 'string' ? body.canonicalUrl.trim() : '';
+    if (rawCanonical && !sanitizeCanonicalUrl(rawCanonical)) {
+      res.status(400).json({ error: 'Site adresi https:// veya http:// ile başlayan geçerli bir URL olmalıdır.' });
+      return;
+    }
+    const rawVerification = sanitizeText(body.googleVerification, 128);
+    if (rawVerification && !/^[A-Za-z0-9_-]+$/.test(rawVerification)) {
+      res.status(400).json({
+        error: 'Google doğrulama kodu yalnızca harf, rakam, tire (-) ve alt çizgi (_) içerebilir.',
+      });
+      return;
+    }
+    const metaTitle = sanitizeText(body.metaTitle, 100);
+    const metaDescription = sanitizeText(body.metaDescription, 240);
+    if (!metaTitle) {
+      res.status(400).json({ error: 'SEO başlığı boş bırakılamaz.' });
+      return;
+    }
+    if (!metaDescription) {
+      res.status(400).json({ error: 'Meta açıklaması boş bırakılamaz.' });
+      return;
+    }
+    db.seo = {
+      metaTitle,
+      metaDescription,
+      keywords: sanitizeText(body.keywords, 400),
+      canonicalUrl: rawCanonical ? sanitizeCanonicalUrl(rawCanonical) : '',
+      ogImageUrl: body.ogImageUrl !== undefined ? sanitizeSafeImageUrl(body.ogImageUrl) : current.ogImageUrl,
+      googleVerification: rawVerification,
+      allowIndexing: Boolean(body.allowIndexing),
+      localArea: sanitizeText(body.localArea, 100),
+      updatedAt: new Date().toISOString(),
+    };
+    appendAuditLog(
+      db,
+      'SEO_GUNCELLEME',
+      req.adminEmail ?? 'admin',
+      `SEO ayarları güncellendi (indeksleme: ${db.seo.allowIndexing ? 'açık' : 'kapalı'}).`,
+      getClientIp(req.headers, req.socket.remoteAddress)
+    );
+    saveDatabase(db);
+    res.json({ seo: db.seo });
   });
 
   app.put('/api/admin/slides', requireAdmin, (req: AuthedRequest, res) => {
@@ -1109,9 +1369,19 @@ async function startServer(): Promise<void> {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+    const indexHtmlPath = path.join(distDir, 'index.html');
+    app.use(express.static(distDir, { index: false }));
+    app.get('*', (req, res) => {
+      try {
+        const template = fs.readFileSync(indexHtmlPath, 'utf8');
+        const db = loadDatabase();
+        const seo = db.seo ?? createDefaultSeo();
+        const html = injectSeoIntoHtml(template, db, getSafeBaseUrl(req, seo));
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.send(html);
+      } catch {
+        res.sendFile(indexHtmlPath);
+      }
     });
   }
 

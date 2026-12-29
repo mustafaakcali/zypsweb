@@ -110,6 +110,119 @@ export default function App() {
     loadPublicSite();
   }, [loadPublicSite]);
 
+  useEffect(() => {
+    if (!siteData) return;
+    const seo = siteData.seo;
+    const settings = siteData.settings;
+    const baseTitle = seo?.metaTitle || settings.clinicName;
+    const pagePrefix: Partial<Record<PageId, string>> = {
+      about: t.nav.about,
+      doctors: t.nav.doctors,
+      treatments: t.nav.treatments,
+      contact: t.nav.contact,
+      admin: 'Yönetim Paneli',
+    };
+    const fullTitle =
+      activePage === 'home' ? baseTitle : `${pagePrefix[activePage] ?? ''} | ${baseTitle}`;
+    document.title = fullTitle;
+
+    const description = seo?.metaDescription || settings.tagline;
+    const robots =
+      activePage === 'admin'
+        ? 'noindex, nofollow'
+        : seo?.allowIndexing === false
+          ? 'noindex, nofollow'
+          : 'index, follow';
+
+    const setMeta = (selector: string, attrName: 'name' | 'property', key: string, content: string) => {
+      let el = document.head.querySelector(selector) as HTMLMetaElement | null;
+      if (!content) {
+        if (el) el.remove();
+        return;
+      }
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(attrName, key);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', content);
+    };
+
+    const baseUrl = (seo?.canonicalUrl || `${window.location.origin}${window.location.pathname}`).replace(
+      /\/+$/,
+      ''
+    );
+    const canonicalHref = `${baseUrl}/`;
+    let canonicalLink = document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+    if (!canonicalLink) {
+      canonicalLink = document.createElement('link');
+      canonicalLink.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonicalLink);
+    }
+    canonicalLink.setAttribute('href', canonicalHref);
+
+    const ogImageAbs = seo?.ogImageUrl
+      ? seo.ogImageUrl.startsWith('/')
+        ? `${window.location.origin}${seo.ogImageUrl}`
+        : seo.ogImageUrl
+      : '';
+
+    setMeta('meta[name="description"]', 'name', 'description', description);
+    setMeta('meta[name="keywords"]', 'name', 'keywords', seo?.keywords ?? '');
+    setMeta('meta[name="robots"]', 'name', 'robots', robots);
+    setMeta(
+      'meta[name="google-site-verification"]',
+      'name',
+      'google-site-verification',
+      seo?.googleVerification ?? ''
+    );
+    setMeta('meta[property="og:title"]', 'property', 'og:title', fullTitle);
+    setMeta('meta[property="og:description"]', 'property', 'og:description', description);
+    setMeta('meta[property="og:site_name"]', 'property', 'og:site_name', settings.clinicName);
+    setMeta('meta[property="og:url"]', 'property', 'og:url', canonicalHref);
+    setMeta('meta[property="og:image"]', 'property', 'og:image', ogImageAbs);
+    setMeta('meta[name="twitter:title"]', 'name', 'twitter:title', fullTitle);
+    setMeta('meta[name="twitter:description"]', 'name', 'twitter:description', description);
+    setMeta('meta[name="twitter:image"]', 'name', 'twitter:image', ogImageAbs);
+
+    const jsonLdEl = document.getElementById('clinic-jsonld');
+    if (jsonLdEl) {
+      const ld = {
+        '@context': 'https://schema.org',
+        '@type': 'Dentist',
+        name: settings.clinicName,
+        description,
+        url: baseUrl,
+        ...(settings.phone ? { telephone: settings.phone } : {}),
+        ...(settings.email ? { email: settings.email } : {}),
+        ...(ogImageAbs ? { image: ogImageAbs } : {}),
+        medicalSpecialty: 'Dentistry',
+        ...(seo?.localArea ? { areaServed: seo.localArea } : {}),
+        ...(settings.address
+          ? {
+              address: {
+                '@type': 'PostalAddress',
+                streetAddress: settings.address,
+                addressLocality: seo?.localArea ? seo.localArea.split(',')[0].trim() : 'Seyhan',
+                addressRegion: 'Adana',
+                addressCountry: 'TR',
+              },
+            }
+          : {}),
+        ...(siteData.treatments.length > 0
+          ? {
+              availableService: siteData.treatments.slice(0, 12).map((tr) => ({
+                '@type': 'MedicalProcedure',
+                name: tr.title,
+                description: tr.shortDescription,
+              })),
+            }
+          : {}),
+      };
+      jsonLdEl.textContent = JSON.stringify(ld);
+    }
+  }, [siteData, activePage, t.nav.about, t.nav.doctors, t.nav.treatments, t.nav.contact]);
+
   const localizedSettings = useMemo(
     () => (siteData ? localizeSettings(siteData.settings, lang) : null),
     [siteData, lang]

@@ -1,7 +1,23 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import type { ClinicDatabase } from '../src/types/clinic.ts';
+import type { ClinicDatabase, SeoSettings } from '../src/types/clinic.ts';
+
+export function createDefaultSeo(): SeoSettings {
+  return {
+    metaTitle: 'Özel Ziyapaşa Diş Polikliniği | Adana Diş Hekimi',
+    metaDescription:
+      'Adana Seyhan’da uzman hekim kadrosuyla implant, zirkonyum, lamina, ortodonti ve estetik diş hekimliği. Hemen online randevu alın.',
+    keywords:
+      'adana diş kliniği, seyhan diş hekimi, ziyapaşa diş polikliniği, implant adana, zirkonyum kaplama, gülüş tasarımı, şeffaf plak',
+    canonicalUrl: '',
+    ogImageUrl: '',
+    googleVerification: '',
+    allowIndexing: true,
+    localArea: 'Seyhan, Adana',
+    updatedAt: new Date().toISOString(),
+  };
+}
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 export const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
@@ -186,6 +202,7 @@ function createInitialDatabase(): ClinicDatabase {
     adminUser: null,
     users: [],
     uploads: {},
+    seo: createDefaultSeo(),
   };
 }
 
@@ -216,6 +233,16 @@ export function loadDatabase(): ClinicDatabase {
     }
     if (!parsed.uploads || typeof parsed.uploads !== 'object' || Array.isArray(parsed.uploads)) {
       parsed.uploads = {};
+    }
+    const defaultSeo = createDefaultSeo();
+    if (!parsed.seo || typeof parsed.seo !== 'object') {
+      parsed.seo = defaultSeo;
+    } else {
+      parsed.seo = {
+        ...defaultSeo,
+        ...parsed.seo,
+        allowIndexing: parsed.seo.allowIndexing !== false,
+      };
     }
     cachedDb = parsed;
     return parsed;
