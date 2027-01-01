@@ -151,18 +151,6 @@ export function Header({
 
           <button
             type="button"
-            onClick={() => {
-              setMobileOpen(false);
-              onBookAppointment();
-            }}
-            className="hidden h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0B63B6] px-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#094F94] sm:inline-flex"
-          >
-            <Calendar className="h-4 w-4" />
-            <span>{t.nav.bookAppointment}</span>
-          </button>
-
-          <button
-            type="button"
             onClick={onToggleDarkMode}
             aria-label={darkMode ? t.nav.lightModeLabel : t.nav.darkModeLabel}
             title={darkMode ? t.nav.lightModeLabel : t.nav.darkModeLabel}
@@ -173,6 +161,18 @@ export function Header({
             ) : (
               <Moon className="h-4 w-4 text-[#0B63B6]" />
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMobileOpen(false);
+              onBookAppointment();
+            }}
+            className="hidden h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0B63B6] px-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#094F94] sm:inline-flex"
+          >
+            <Calendar className="h-4 w-4" />
+            <span>{t.nav.bookAppointment}</span>
           </button>
 
           <button
