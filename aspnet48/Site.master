@@ -33,6 +33,7 @@
                         <option value="?lang=de" <%= CurrentLang == "de" ? "selected=\"selected\"" : "" %>>DE</option>
                         <option value="?lang=ar" <%= CurrentLang == "ar" ? "selected=\"selected\"" : "" %>>AR</option>
                     </select>
+                    <a class="btn-book" href="<%= ResolveUrl("~/Default.aspx#randevu") %>"><%= T("home_book_btn") %></a>
                     <button type="button" id="themeToggleBtn" class="theme-toggle" aria-label="Karanlık mod" title="Karanlık mod" onclick="toggleSiteTheme()">☾</button>
                     <a class="btn-login" href="<%= ResolveUrl(Request.IsAuthenticated ? "~/Admin/Panel.aspx" : "~/Admin/Login.aspx") %>">
                         <%= Request.IsAuthenticated ? T("btn_panel") : T("btn_login") %>

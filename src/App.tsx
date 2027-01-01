@@ -327,6 +327,7 @@ export default function App() {
         onToggleDarkMode={() => setDarkMode((prev) => !prev)}
         onNavigate={handleNavigate}
         onOpenLogin={() => setLoginOpen(true)}
+        onBookAppointment={scrollToAppointment}
       />
 
       <main className="flex-1">

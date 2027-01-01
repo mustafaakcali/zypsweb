@@ -24,6 +24,7 @@ export interface UIStrings {
     languageLabel: string;
     darkModeLabel: string;
     lightModeLabel: string;
+    bookAppointment: string;
   };
   stats: {
     patientsServed: string;
@@ -216,6 +217,7 @@ export const UI_STRINGS: Record<Language, UIStrings> = {
       languageLabel: 'Dil seçimi',
       darkModeLabel: 'Karanlık mod',
       lightModeLabel: 'Aydınlık mod',
+      bookAppointment: 'Randevu Al',
     },
     stats: {
       patientsServed: 'Tedavi edilen hasta',
@@ -422,6 +424,7 @@ export const UI_STRINGS: Record<Language, UIStrings> = {
       languageLabel: 'Select language',
       darkModeLabel: 'Dark mode',
       lightModeLabel: 'Light mode',
+      bookAppointment: 'Book Appointment',
     },
     stats: {
       patientsServed: 'Patients treated',
@@ -627,6 +630,7 @@ export const UI_STRINGS: Record<Language, UIStrings> = {
       languageLabel: 'Sprache wählen',
       darkModeLabel: 'Dunkelmodus',
       lightModeLabel: 'Hellmodus',
+      bookAppointment: 'Termin buchen',
     },
     stats: {
       patientsServed: 'Behandelte Patienten',
@@ -834,6 +838,7 @@ export const UI_STRINGS: Record<Language, UIStrings> = {
       languageLabel: 'اختيار اللغة',
       darkModeLabel: 'الوضع الداكن',
       lightModeLabel: 'الوضع الفاتح',
+      bookAppointment: 'احجز موعداً',
     },
     stats: {
       patientsServed: 'مريض تم علاجه',

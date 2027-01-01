@@ -59,23 +59,42 @@ button, input, select, textarea { font-family: inherit; }
   font-weight: 600;
   cursor: pointer;
 }
-.btn-login {
+.btn-book {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   height: 40px;
-  padding: 0 18px;
+  padding: 0 16px;
   border-radius: 8px;
   background: #0B63B6;
   color: #FFFFFF;
   font-size: 13px;
   font-weight: 700;
+  text-decoration: none;
   border: none;
   cursor: pointer;
   white-space: nowrap;
   transition: background 0.15s;
 }
-.btn-login:hover { background: #094F94; }
+.btn-book:hover { background: #094F94; }
+.btn-login {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  border: 1px solid #CBD5E1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s;
+}
+.btn-login:hover { background: #F8FAFC; border-color: #94A3B8; }
 
 /* Hero Slider */
 .hero-slider { position: relative; height: 560px; overflow: hidden; background: #0C2340; }
@@ -405,7 +424,7 @@ html.dark .site-header { background: rgba(17, 28, 46, 0.96); border-bottom-color
 html.dark .brand-logo { filter: brightness(0) invert(0.95); }
 html.dark .main-nav a { color: #CBD5E1; }
 html.dark .main-nav a:hover, html.dark .main-nav a.active { background: rgba(59, 130, 246, 0.18); color: #60A5FA; }
-html.dark .lang-select, html.dark .theme-toggle { background: #111C2E; border-color: #2D405C; color: #E2E8F0; }
+html.dark .lang-select, html.dark .theme-toggle, html.dark .btn-login { background: #111C2E; border-color: #2D405C; color: #E2E8F0; }
 html.dark .theme-toggle { color: #FBBF24; }
 html.dark .section-white, html.dark .card, html.dark .doctor-card, html.dark .panel-card, html.dark .auth-box, html.dark .admin-tabs { background: #111C2E; border-color: #24344D; }
 html.dark .section-soft, html.dark .kvkk-box, html.dark .hours-box, html.dark .sub-form, html.dark .doctor-photo { background: #152238; border-color: #24344D; }

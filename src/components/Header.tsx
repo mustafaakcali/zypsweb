@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Globe, Menu, Moon, Sun, X } from 'lucide-react';
+import { Calendar, ChevronDown, Globe, Menu, Moon, Sun, X } from 'lucide-react';
 import type { PageId } from '../types/clinic.ts';
 import { LANGUAGE_OPTIONS, type Language, type UIStrings } from '../i18n/translations.ts';
 
@@ -14,6 +14,7 @@ interface HeaderProps {
   onToggleDarkMode: () => void;
   onNavigate: (page: PageId) => void;
   onOpenLogin: () => void;
+  onBookAppointment: () => void;
 }
 
 export function Header({
@@ -27,6 +28,7 @@ export function Header({
   onToggleDarkMode,
   onNavigate,
   onOpenLogin,
+  onBookAppointment,
 }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
@@ -149,6 +151,18 @@ export function Header({
 
           <button
             type="button"
+            onClick={() => {
+              setMobileOpen(false);
+              onBookAppointment();
+            }}
+            className="hidden h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0B63B6] px-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#094F94] sm:inline-flex"
+          >
+            <Calendar className="h-4 w-4" />
+            <span>{t.nav.bookAppointment}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={onToggleDarkMode}
             aria-label={darkMode ? t.nav.lightModeLabel : t.nav.darkModeLabel}
             title={darkMode ? t.nav.lightModeLabel : t.nav.darkModeLabel}
@@ -171,7 +185,7 @@ export function Header({
                 onOpenLogin();
               }
             }}
-            className="h-10 shrink-0 whitespace-nowrap rounded-lg bg-[#0B63B6] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#094F94]"
+            className="h-10 shrink-0 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:text-[#0C2340]"
           >
             {isAdminAuthenticated ? t.nav.adminPanel : t.nav.login}
           </button>
@@ -212,6 +226,17 @@ export function Header({
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                onBookAppointment();
+              }}
+              className="mt-2 flex h-11 items-center justify-center gap-2 rounded-lg bg-[#0B63B6] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#094F94] sm:hidden"
+            >
+              <Calendar className="h-4 w-4" />
+              <span>{t.nav.bookAppointment}</span>
+            </button>
           </div>
         </nav>
       )}
